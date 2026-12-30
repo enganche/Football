@@ -92,6 +92,8 @@ export class View {
     const s = k(this.close ? 4 : 7); this.pos.x += (P[0] - this.pos.x) * s; this.pos.y += (P[1] - this.pos.y) * s; this.pos.z += (P[2] - this.pos.z) * s; this.look.x += (L[0] - this.look.x) * s; this.look.y += (L[1] - this.look.y) * s; this.look.z += (L[2] - this.look.z) * s; if (this.snap) { this.pos.set(...P); this.look.set(...L); } this.snap = false; c.position.copy(this.pos); if (this.shake > 0 && this.o.quality.shake !== false) { this.shake -= dt; const a = this.shake * .12; c.position.x += (Math.random() - .5) * a; c.position.y += (Math.random() - .5) * a; } if (Math.abs(c.fov - fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } c.lookAt(this.look);
   }
   /** where a spot on the pitch is in the picture: 0..1 from the left and from the top */
+  /** a man on the screen as shares of it: [x, head, feet] */
+  spot(p) { const r = this.rigs.get(p); if (!r || this.replay || p.off) return null; const q = r.root.position, y = p.y || 0, a = this.onScreen(q.x, 1.9 + y, q.z); return [a[0], a[1], this.onScreen(q.x, y, q.z)[1]]; }
   onScreen(x, y, z) { const v = (this.tmp || (this.tmp = new THREE.Vector3())).set(x, y, z).project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; }
   screenYaw() { return this.mode === 'pro' ? 'pro' : 'tv'; }
 

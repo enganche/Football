@@ -2,15 +2,17 @@
 const hyp = Math.hypot;
 export class Coach {
   constructor(app) { this.a = app; this.i = -1; this.done = false; this.t = 0; this.next(); }
+  /** keys beside the man; on a touch screen the board names the button instead */
+  get tips() { return this.done || this.wait > 0 || !this.S ? null : this.S[this.i][4]; }
   get m() { return this.a.match; } get p() { return this.a.ctl && this.m.teams[0].active; }
   steps() {
-    const g = (a) => this.a.ui.glyph(a), T = this.m.teams[0]; return [
-      ['Chạy tới vòng sáng', g('move'), () => { const p = this.p; this.at = [p.x + 13, p.z < 0 ? p.z + 9 : p.z - 9]; }, () => hyp(this.p.x - this.at[0], this.p.z - this.at[1]) < 1.7],
-      ['Giữ để chạy nhanh tới vòng kế', g('sprint'), () => { const p = this.p; this.at = [Math.min(44, p.x + 16), -p.z * .6]; this.sp = 0; }, (dt) => { if (this.p.sprint) this.sp += dt; return hyp(this.p.x - this.at[0], this.p.z - this.at[1]) < 2 && this.sp > .4; }],
-      ['Hướng cần về đồng đội rồi chuyền', g('pass'), () => { this.n0 = T.st.passOk; }, () => { this.n = [T.st.passOk - this.n0, 2]; return this.n[0] >= 2; }],
-      ['Chọc khe để đồng đội băng lên', g('through'), () => { this.n0 = T.st.passOk; this.th = false; }, () => { if (this.a.ctl.state.release && this.a.ctl.state.release.btn === 'through') this.th = true; return this.th && T.st.passOk > this.n0; }],
-      ['Lại gần khung thành, giữ nút sút khoảng nửa giây rồi thả', g('shoot'), () => { this.n0 = T.st.on; }, () => T.st.on > this.n0],
-      ['Đối phương có bóng. Áp sát rồi tranh bóng', this.a.touchOn ? g('tackle') : g('press') + g('steal'), () => this.defend(), () => { const o = this.m.owner; if (o && o.T.i === 1) this.had = true; if (this.m.phase === 'play' && !this.had && this.m.pt > 5) this.defend(); return this.had && o && o.T.i === 0 && o.k > 0; }],
+    const tc = this.a.touchOn, g = (a) => tc ? this.a.ui.glyph(a) : '', T = this.m.teams[0]; return [
+      ['Chạy tới vòng sáng', g('move'), () => { const p = this.p; this.at = [p.x + 13, p.z < 0 ? p.z + 9 : p.z - 9]; }, () => hyp(this.p.x - this.at[0], this.p.z - this.at[1]) < 1.7, [['move', 'chạy']]],
+      ['Giữ để chạy nhanh tới vòng kế', g('sprint'), () => { const p = this.p; this.at = [Math.min(44, p.x + 16), -p.z * .6]; this.sp = 0; }, (dt) => { if (this.p.sprint) this.sp += dt; return hyp(this.p.x - this.at[0], this.p.z - this.at[1]) < 2 && this.sp > .4; }, [['sprint', 'giữ để chạy nhanh']]],
+      ['Hướng cần về đồng đội rồi chuyền', g('pass'), () => { this.n0 = T.st.passOk; }, () => { this.n = [T.st.passOk - this.n0, 2]; return this.n[0] >= 2; }, [['pass', 'chuyền']]],
+      ['Chọc khe để đồng đội băng lên', g('through'), () => { this.n0 = T.st.passOk; this.th = false; }, () => { if (this.a.ctl.state.release && this.a.ctl.state.release.btn === 'through') this.th = true; return this.th && T.st.passOk > this.n0; }, [['through', 'chọc khe']]],
+      ['Lại gần khung thành, giữ nút sút khoảng nửa giây rồi thả', g('shoot'), () => { this.n0 = T.st.on; }, () => T.st.on > this.n0, [['shoot', 'giữ rồi thả']]],
+      ['Đối phương có bóng. Áp sát rồi tranh bóng', g('tackle'), () => this.defend(), () => { const o = this.m.owner; if (o && o.T.i === 1) this.had = true; if (this.m.phase === 'play' && !this.had && this.m.pt > 5) this.defend(); return this.had && o && o.T.i === 0 && o.k > 0; }, [['press', 'giữ để áp sát'], ['steal', 'tranh bóng']]],
     ];
   }
   defend() { // three opponents come on with the ball
