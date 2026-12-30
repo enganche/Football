@@ -1,0 +1,22 @@
+{
+  "name": "chin-muoi",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chín Mươi: bóng đá 3D 11 đấu 11 chạy bằng Vite và Three.js",
+  "scripts": {
+    "dev": "vite",
+    "lan": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview",
+    "sim": "node tools/sim.mjs",
+    "test": "node tools/check.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0",
+    "ws": "^8.18.0"
+  }
+}

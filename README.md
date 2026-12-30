@@ -1,0 +1,85 @@
+# Chín Mươi
+
+Game bóng đá 3D chạy trên trình duyệt, dựng bằng Vite và Three.js.
+
+## Chạy
+
+Cần Node.js 20.19 trở lên.
+
+```
+npm install
+npm run dev
+```
+
+Mở http://localhost:5173.
+
+| Lệnh | Việc |
+| --- | --- |
+| `npm run dev` | Chạy để chơi và sửa code, trang tự tải lại khi đổi file |
+| `npm run lan` | Như trên, thêm địa chỉ để máy khác trong cùng mạng vào chơi |
+| `npm run build` | Đóng gói vào `dist/` |
+| `npm run preview` | Chạy bản đã đóng gói ở http://localhost:4173 |
+| `npm test` | Kiểm tra nhanh trận đấu, chiến thuật, trợ giúp và máy chủ (khoảng nửa phút) |
+| `npm run sim -- new 6 2` | Cho máy đá 6 trận ở mức 2 rồi in số liệu |
+
+Phòng chơi online, thử thách ngày và đội hình chia sẻ cần máy chủ Vite đang chạy (`dev`, `lan` hoặc `preview`). Nếu chỉ chép `dist/` lên một trang tĩnh thì các phần còn lại vẫn chơi được. Vercel cũng chạy theo cách này, nên bản trên Vercel không có phòng online và bảng chung. Tiến trình chơi lưu trong trình duyệt, bảng chung lưu ở `.data/boards.json`.
+
+Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, không mở ra Internet.
+
+## Code nằm ở đâu
+
+| File | Nội dung |
+| --- | --- |
+| `src/match.js` | Luật, bóng, kỹ thuật cá nhân, quyết định của người có bóng |
+| `src/brain.js` | Di chuyển của 22 cầu thủ: kèm người, áp sát, chạy chỗ |
+| `src/tactics.js` | Sáu lối chơi, chuyển trạng thái, hàng thủ, thời điểm áp sát, huấn luyện viên máy |
+| `src/assist.js` | Trợ giúp ngầm cho người chơi và cân bằng trận đấu |
+| `src/craft.js` | Thể lực hai tầng, động tác rê bóng, sút giả, luật lợi thế |
+| `src/physics.js` | Quỹ đạo và va chạm của bóng |
+| `src/view.js` và các file dựng hình | Three.js |
+| `src/ui.js`, `src/screens.js`, `src/main.js` | Giao diện và luồng game |
+| `src/platform.js`, `server/game-server.js` | Phòng online và bảng chung |
+| `tools/` | Mô phỏng và đo. `tools/legacy/` là engine của bản gốc, giữ lại để so sánh |
+
+## Phím
+
+Mặc định là kiểu FC Online, cùng một phím đổi nghĩa khi mất bóng. Đổi sang kiểu FIFA PC hoặc WASD ở mục Điều khiển.
+
+| Phím | Có bóng | Mất bóng |
+| --- | --- | --- |
+| Mũi tên | Di chuyển | Di chuyển |
+| S | Chuyền ngắn | Đổi cầu thủ |
+| A | Tạt, chuyền dài | Xoạc bóng |
+| W | Chọc khe | Gọi thủ môn lao ra |
+| D | Sút, giữ để tăng lực | Giữ để áp sát |
+| E | Chạy nhanh | Chạy nhanh |
+| C | Che bóng | Thủ thế, chắn đường |
+| Q | Gọi đồng đội chạy chỗ | Giữ để gọi đồng đội ép |
+| Space | Kỹ thuật nhanh | Tranh bóng |
+| Shift + mũi tên | Kỹ thuật theo hướng | |
+
+Kết hợp: ZD cứa lòng, DD sút sệt căng, QD lốp bóng, QW chọc khe bổng, QS một hai, ZS chuyền căng, QA tạt sớm, AA tạt sệt, giữ D rồi chạm S là sút giả, E hai lần là đẩy bóng dài.
+
+Bấm Shift năm lần liền có thể làm Windows hỏi bật Phím dính (Sticky Keys). Tắt lối tắt đó trong Windows, hoặc dùng Space thay cho Shift.
+
+## Tên đội và giải
+
+Tên thành phố và quốc gia là thật, còn câu lạc bộ, logo, áo đấu, cầu thủ và giải đấu là hư cấu. Cách đặt theo lối PES và Football Manager: thành phố cộng màu áo hoặc biệt danh (Hà Nội Tím, Manchester Red, Torino Zebra), giải mang tên chung (Giải Ngoại Hạng Việt, Cúp C1 Liên Châu). Khi thêm đội mới, đừng dùng tên, logo hay tên cầu thủ của câu lạc bộ thật. Dữ liệu nằm ở `src/teams.js`, `src/comps.js` và `src/grounds.js`.
+
+## Vài cơ chế nên biết
+
+- **Thể lực hai tầng.** Vạch mờ trên bảng tên là sức cả trận, vạch sáng là hơi cho pha chạy sắp tới. Hết hơi thì chạy chậm lại một chút chứ không mất nút tăng tốc.
+- **Rê bóng** (phím Space, hoặc Shift kèm mũi tên) tùy hướng cần so với hướng chạy: cùng hướng là đảo chân, cùng hướng khi tăng tốc là xoay vòng, sang ngang là kéo bóng, ngược lại là vê bóng về, không gạt là động tác giả. Làm hai lần liền thì hậu vệ khó bị lừa hơn.
+- **Sút giả:** đang giữ nút sút thì bấm chuyền, bóng đi theo hướng cần.
+- **Lợi thế:** bị phạm lỗi mà đội vẫn còn bóng thì trọng tài cho đá tiếp tối đa 2,6 giây. Mất bóng thì thổi lại, thẻ rút ở lần bóng chết kế tiếp.
+- **Đánh biên và phạt góc:** cầu thủ cánh bám biên khi còn đường, tạt khi trong vòng cấm có người. Thủ môn chỉ ra bắt bóng bổng trong khoảng 6 đến 7 mét trước khung thành, xa hơn thì hai bên tranh chấp bằng đầu.
+- **Chọn áo:** đội khách đổi áo khi hai áo nhìn giống nhau từ xa (`pickKits` trong `src/view.js`).
+- **Vùng áp sát:** máy chỉ lao lên tranh khi bóng qua một vạch tùy lối chơi (`huntFrom` trong `src/tactics.js`), xa hơn thì giữ khối và che đường chuyền.
+
+## Chỉnh độ khó và lối chơi
+
+- Độ khó của máy: `LEVELS` trong `src/match.js`.
+- Lối chơi: `STYLES` trong `src/tactics.js`.
+- Mức trợ giúp theo độ khó: `HELP` và `EVEN` trong `src/assist.js`. Người chơi tắt được cả hai trong Cài đặt.
+
+Sau khi chỉnh, chạy `node tools/bench.mjs new 60` để so với bản gốc (khoảng 3 phút).

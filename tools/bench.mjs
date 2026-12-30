@@ -1,0 +1,7 @@
+// node tools/bench.mjs [old|new] [seconds per setup] [setup 0-2] : the three set-ups used for tuning. Saves to tools/results-<engine>.json and prints next to the last saved run of the other engine.
+import { run, rows, print, pairs } from './sim.mjs'; import { readFileSync, writeFileSync } from 'node:fs';
+const e = process.argv[2] || 'new', sec = +(process.argv[3] || 18), file = (x) => new URL(`./results-${x}.json`, import.meta.url), avg = ([a, b]) => Object.fromEntries(Object.keys(a).map((k) => [k, (a[k] + b[k]) / 2])), t0 = Date.now(), R = {}, N = [];
+const SET = [['máy-máy m2', 2, null], ['bot TB m1', 1, 'mid'], ['bot khá m2', 2, 'good']];
+const only = process.argv[4]; for (const [name, level, bot] of SET.filter((_, i) => only === undefined || +only === i)) { const r = await run(e, pairs(600, { level, minutes: 1.2, bot: [bot, null] }), sec), q = rows(r); N.push(r.n + ' ngắn = ' + r.eq.toFixed(1)); if (bot) { R[name] = q[0]; R[name + ' địch'] = q[1]; } else R[name] = avg(q); }
+if (only === undefined) writeFileSync(file(e), JSON.stringify(R)); let O = null; try { O = JSON.parse(readFileSync(file(e === 'new' ? 'old' : 'new'), 'utf8')); } catch {}
+const cols = []; for (const k in R) { if (O && O[k]) cols.push([(e === 'new' ? 'cũ' : 'mới') + '', O[k]]); cols.push([(e === 'new' ? 'mới' : 'cũ') + '', R[k]]); } console.log(''.padEnd(14) + Object.keys(R).map((k) => k.padStart(O ? 22 : 11)).join('')); print(cols); console.log(`số trận: ${N.join(', ')}; ${((Date.now() - t0) / 1000).toFixed(0)}s`);

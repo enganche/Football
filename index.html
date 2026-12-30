@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chín Mươi</title>
+<meta name="description" content="Chín Mươi là game bóng đá 3D 11 đấu 11 chơi trên trình duyệt, theo lối EA FC, FIFA, PES và eFootball. Có đá nhanh, chung máy và chơi mạng tối đa bốn người, sự nghiệp huấn luyện viên và cầu thủ, học viện, tám giải đấu có nhận diện riêng (Giải Ngoại Hạng Việt, Giải Hạng Nhất Việt, Cúp Việt Nam, Cúp C1 và C2 Liên Châu, Siêu Cúp Bắc Nam, Cúp Mùa Hè, Cúp Quốc Tế), cúp châu lục, luân lưu, thử thách mỗi ngày, Draft và chế độ sưu tầm thẻ ghép đội Đội Hình 90. Hai mươi tám câu lạc bộ giả tưởng mang tên thành phố thật và tám đội tuyển, logo và áo đấu riêng, phím theo kiểu FC Online, mười sân, mặt cỏ sọc ngang đúng luật Ngoại hạng Anh. Chơi bằng bàn phím, tay cầm hoặc cảm ứng.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600;125,800&family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<div id="safe" aria-hidden="true"></div>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="shade"></div>
+  <div id="hud" hidden>
+    <div class="score"><img id="cm" alt=""><time id="clock">00:00</time><span id="n0"></span><b id="s0">0</b><b id="s1">0</b><span id="n1"></span><em id="extra" hidden></em></div>
+    <button class="ibtn pausebtn" data-act="pause" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <div class="plate p0"><i class="pow"><u></u></i><b></b><span></span><i class="stam"><u></u></i></div>
+    <div class="plate p1"><i class="pow"><u></u></i><b></b><span></span><i class="stam"><u></u></i></div>
+    <canvas id="radar" width="324" height="212"></canvas>
+    <div id="toast" role="status"></div>
+    <div id="hint"></div>
+    <div id="pens" hidden></div>
+    <div id="coach" hidden></div>
+    <div id="fps"></div>
+    <div id="goal"><div class="l3"><span class="t0"></span><canvas width="96" height="96"></canvas><b class="g0"></b><strong>VÀO</strong><b class="g1"></b><canvas width="96" height="96"></canvas><span class="t1"></span></div><p></p></div>
+    <div id="rep" hidden>Phát lại</div>
+    <div id="swipe" hidden><svg preserveAspectRatio="none"></svg><p></p><div class="pm"><i></i><u></u></div></div>
+    <div id="touch" hidden><div class="pad"></div><div class="stick"><i></i></div><div class="btns"></div></div>
+  </div>
+  <div id="opener" hidden></div>
+  <div id="wipe"></div>
+  <main id="ui"></main>
+  <div id="load"><h1>Chín Mươi</h1><i><u></u></i><p>Đang đưa cầu thủ ra sân</p></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

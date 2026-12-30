@@ -1,0 +1,246 @@
+// App shell: loading, screens, fixed-step loop, events -> sound and HUD, touch layer.
+import * as THREE from 'three';
+import { loadPlayerAssets } from './player-model.js';
+import { ALL } from './teams.js';
+import { COMPS, markUrl, look, loadFace, say } from './comps.js';
+import { Match, LEVELS, MENTAL } from './match.js';
+import { setTac } from './tactics.js';
+import { View, CAMS, pickKits } from './view.js';
+import { Controller, MenuNav, touch, pads, rumble, lastInput, KEYS } from './input.js';
+import { Sound } from './audio.js';
+import { UI, $, ic } from './ui.js';
+import { Studio } from './studio.js';
+import { GROUNDS, ground } from './grounds.js';
+import { TONES } from './stadium.js';
+import { loadArt, ART_COUNT, kits, hasKits, compArt, crestUrl } from './art.js';
+import { NetMatch, Caster, RemotePad } from './net.js';
+import { Swipe } from './swipe.js';
+import { Coach } from './coach.js';
+import { ClipRecorder, saveFile } from './clip.js';
+import { Modes } from './modes.js';
+import { save } from './save.js';
+import { full } from './full.js';
+import { PRE, ITEM, FREE, Post, guess, numbers, sameAs } from './gfx.js';
+
+const coarse = matchMedia('(pointer:coarse)').matches, stage = $('#stage'), KEY = 'chinmuoi.v1';
+const DEF = { t0: 0, t1: 3, level: 1, minutes: 3, time: 'day', surface: 'normal', stadium: 'arch', tone: 'auto', camera: 'tv', zoom: .5, autoSwitch: true, assist: true, balance: true, radar: true, vol: .8, quality: 'auto', gfx: PRE.mid, shake: true, cap: 0, adapt: true, full: true, preset: 'fc', keys: 'fco', guide: 0, mp: [['wasd', 0], ['p2', 1], ['', 0], ['', 1]], pens: false, fps: false, tsize: 1, thand: 'r', topac: 1, tx: 0, ty: 0, tac: { line: 1, press: 1, width: 1, build: 1 } };
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+if (saved && saved.keys === 'arrows' && saved.guide === undefined) saved.keys = 'fco'; const s = { ...DEF, ...saved }; if (!KEYS[s.keys]) s.keys = DEF.keys; for (const k of ['t0', 't1']) if (!ALL[s[k]]) s[k] = DEF[k]; if (!LEVELS[s.level]) s.level = 1; s.stadium = ground(s.stadium).id; if (!Array.isArray(s.mp) || s.mp.length !== 4) s.mp = DEF.mp.map((x) => x.slice()); s.tac = { ...DEF.tac, ...s.tac }; if (s.tone !== 'auto' && !TONES[s.tone]) s.tone = 'auto'; s.gfx = Object.fromEntries(Object.keys(PRE.mid).map((k) => [k, PRE.low[k] !== undefined && Number.isInteger((s.gfx || {})[k]) && s.gfx[k] >= 0 && s.gfx[k] < (ITEM[k][1] || [0, 1]).length ? s.gfx[k] : PRE.mid[k]])); if (!PRE[s.quality] && s.quality !== 'custom') s.quality = 'auto'; const store = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+
+const app = {
+  /** full time: suggest another difficulty after two one-sided results */
+  over(m) { this.hinted = false; this.clipMsg = ''; if (this.mode !== 'quick' || s.pens) return; const d = m.teams[0].score - m.teams[1].score, q = s.streak || 0; s.streak = d >= 2 ? Math.max(1, q + 1) : d <= -2 ? Math.min(-1, q - 1) : 0; store(); },
+  s, mode: 'quick', tab: 'teams', match: null, view: null, state: 'menu', stack: [], touchOn: false, fix: null, show: null,
+  /** the two clubs on screen: those of the fixture, of the mode being browsed, or of the quick match */
+  pair() { return this.fix ? this.fix.src : this.show ? this.show.T : [ALL[s.t0], ALL[s.t1]]; }, kits() { const [a, b] = this.pair(); return this.fix && this.fix.home ? pickKits(b, a).reverse() : pickKits(a, b); },
+  devs() { return [['wasd', KEYS.wasd.name], ['fco', KEYS.fco.name], ['arrows', 'Mũi tên kiểu FIFA'], ['p2', KEYS.p2.name], ['pad0', 'Tay cầm 1'], ['pad1', 'Tay cầm 2'], ['pad2', 'Tay cầm 3'], ['pad3', 'Tay cầm 4'], ...(coarse ? [['touch', 'Cảm ứng']] : [])]; }, devName(i) { const d = this.devs().find((d) => d[0] === s.mp[i][0]); return d ? d[1] : 'Không chơi'; },
+  ctl: null, online: null, clips: [], misc: null, seat(T) { return T.seats.find((S) => S.c === this.ctl) || T.seats[0] || null; },
+  act(a, d = {}) {
+    Sound.init(); if (!['pause', 'inc', 'dec'].includes(a)) Sound.ui(); const ui = this.ui; if (a.startsWith('x-')) { this.modes.act(a.slice(2), d); return; }
+    switch (a) {
+      case 'quick': case 'versus': case 'train': this.mode = a; this.tab = a === 'versus' ? 'seats' : 'teams'; s.pens = false; if (a === 'versus') { const n = pads().length; if (n && !s.mp.some((x) => x[0].startsWith('pad'))) { if (n === 1) s.mp[1][0] = 'pad0'; else for (let i = 0; i < Math.min(4, n); i++) s.mp[i][0] = 'pad' + i; } } if (s.t0 === s.t1) s.t1 = (s.t0 + 1) % ALL.length; this.go('hub'); break;
+      case 'grounds': this.mode = 'quick'; this.tab = 'ground'; this.go('hub'); break;
+      case 'tab': this.tab = d.v; ui.screen = ''; this.go('hub'); break;
+      case 'menu': this.stack.length = 0; if (d.v === 'play') this.goHome(); else this.go(d.v); break;
+      case 'home': this.goHome(); break;
+      case 'leave': ui.ask({ t: 'Rời trận đấu?', p: 'Trận này sẽ tính thua 0 : 3.', acts: [['forfeit', 'Rời trận', 'alt'], ['close', 'Đá tiếp']] }); break;
+      case 'drop': ui.ask({ t: 'Rời trận đấu?', p: this.online && this.online.host ? 'Bạn là chủ phòng, trận sẽ dừng với mọi người.' : 'Trận vẫn tiếp tục cho những người còn lại.', acts: [['dropok', 'Rời trận', 'alt'], ['close', 'Đá tiếp']] }); break;
+      case 'dropok': { const L = this.modes.lobby; ui.dlg = null; this.end(); L.leave(); this.modes.act('online'); break; }
+      case 'forfeit': { const m = this.match; m.pens = null; m.teams[0].score = 0; m.teams[1].score = 3; m.goals = []; this.act('fixdone'); break; }
+      case 'fixdone': { const f = this.fix, m = this.match; this.end(); f && f.done ? f.done(m) : this.goHome(); break; }
+      case 'tgrp': { const k = 't' + d.i, g = ALL[s[k]].div, L = [0, 1, 2, 3], n = L[(g + 1) % 4]; s[k] = ALL.findIndex((t, i) => t.div === n && i !== s['t' + (1 - d.i)]); store(); this.go(ui.screen); break; }
+      case 'team': { const k = 't' + d.i; do s[k] = (s[k] + +d.d + ALL.length) % ALL.length; while (s.t0 === s.t1); store(); this.go(ui.screen); break; }
+      case 'inc': case 'dec': this.step(d.id, a === 'inc' ? 1 : -1); Sound.ui(); break;
+      case 'set': if (d.id === 'tab') ui.tab = d.v; else { s[d.id] = d.v; store(); } ui.show('controls'); break;
+      case 'lv': s.quality = d.v; store(); this.regfx(); ui.show('gfx'); break;
+      case 'full': full.toggle(); break;
+      case 'controls': case 'settings': case 'gfx': case 'tactics': this.stack.push(ui.screen); ui.sel = undefined; ui.show(a); break;
+      case 'back': { const p = this.stack.pop() || (this.match ? 'pause' : 'home'); p === 'home' ? this.goHome() : this.go(p); break; }
+      case 'start': case 'rematch': Sound.ok(); this.start(); break;
+      case 'pause': if (this.state === 'match' && !ui.screen) { this.paused = !this.online; this.stack.length = 0; touch.reset(); ui.show('pause'); $('#hud').style.visibility = 'hidden'; } break;
+      case 'resume': this.paused = false; ui.show(''); $('#hud').style.visibility = ''; break;
+      case 'second': this.paused = false; ui.show(''); $('#hud').style.visibility = ''; this.match.startSecond(); this.wipe(); this.view.cut(); break;
+      case 'quit': this.end(); this.tab = 'teams'; this.go('hub'); break;
+      case 'tac': { const T = this.match.teams[0]; T.tac = setTac(T.tac, d.id, +d.v); if (!this.fix) { s.tac = { ...T.tac }; store(); } ui.show('tactics'); break; }
+      case 'role': { const T = this.match.teams[0]; T.roles[ui.sel] = +d.v; ui.show('tactics'); break; }
+      case 'lvl': s.level = Math.max(0, Math.min(3, s.level + +d.v)); s.streak = 0; store(); this.hinted = true; ui.show('result'); break;
+      case 'clip': this.clip = { k: +d.k, save: !!d.save }; this.runClip(); break;
+      case 'coachskip': this.coach.next(); break; case 'coachend': this.act('quit'); this.goHome(); break; case 'learn': ui.dlg = null; this.lesson(); break; case 'nolearn': ui.dlg = null; this.taught(); ui.show('home'); break;
+      case 'form': this.match.setForm(this.match.teams[0], d.v); ui.show('tactics'); break;
+      case 'mental': this.match.teams[0].mental = +d.v; ui.show('tactics'); break;
+      case 'pickout': ui.sel = +d.k; ui.show('tactics'); break;
+      case 'pickin': if (this.match.substitute(this.match.teams[0], ui.sel, +d.k)) ui.sel = undefined; ui.show('tactics'); break;
+    }
+  },
+  step(id, d) {
+    if (ITEM[id]) { const n = ITEM[id][1] ? ITEM[id][1].length : 0; if (id === 'cap') s.cap = (s.cap + d + n) % n; else if (FREE.includes(id)) s[id] = !s[id]; else { const g = { ...this.gfx() }; g[id] = n ? (g[id] + d + n) % n : 1 - g[id]; s.quality = sameAs(g); s.gfx = g; } store(); this.regfx(); this.ui.show(this.ui.screen); return; }
+    if (id === 'full') { s.full = !s.full; full.armed = s.full; store(); this.ui.show(this.ui.screen); return; }
+    const cyc = (L, v) => L[(L.indexOf(v) + d + L.length) % L.length], cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    if (this.modes.step(id, d)) { this.go(this.ui.screen); return; }
+    if (id === 'level') s.level = cyc([0, 1, 2, 3], s.level); else if (id === 'minutes') s.minutes = cyc([2, 3, 4, 6, 10], s.minutes); else if (id === 'time') s.time = cyc(['day', 'dusk', 'night'], s.time); else if (id === 'surface') s.surface = cyc(['normal', 'wet', 'dry'], s.surface);
+    else if (id === 'stadium') s.stadium = cyc(GROUNDS.map((g) => g.id), s.stadium); else if (id === 'tone') s.tone = cyc(['auto', ...Object.keys(TONES)], s.tone);
+    else if (id === 'camera') s.camera = cyc(CAMS.map((c) => c.id), s.camera); else if (id === 'zoom') s.zoom = cl(Math.round(s.zoom * 10 + d) / 10, 0, 1); else if (id === 'autoSwitch' || id === 'radar' || id === 'assist' || id === 'balance') { s[id] = !s[id]; if (id === 'assist' && this.match && this.match.setAssist && !this.online) this.match.setAssist({ ...this.match.o, assist: s.assist }); } else if (id === 'sound') { s.vol = cl(Math.round(s.vol * 10 + d) / 10, 0, 1); Sound.setVol(s.vol, true); } else if (id === 'fps' || id === 'pens') s[id] = !s[id]; else if (id === 'thand') s.thand = s.thand === 'r' ? 'l' : 'r'; else if (id === 'tsize') s.tsize = cl(Math.round(s.tsize * 10 + d) / 10, .8, 1.3); else if (id === 'topac') s.topac = cl(Math.round(s.topac * 10 + d) / 10, .4, 1); else if (id === 'tx' || id === 'ty') s[id] = cl(s[id] + d * 10, 0, 80); else if (id.startsWith('mpd')) { const i = +id[3], used = s.mp.filter((_, k) => k !== i).map((x) => x[0]); do s.mp[i][0] = cyc(['', ...this.devs().map((q) => q[0])], s.mp[i][0]); while (s.mp[i][0] && used.includes(s.mp[i][0])); } else if (id.startsWith('mpt')) s.mp[+id[3]][1] ^= 1;
+    this.dress(); store(); if (this.view) { this.view.mode = s.camera; this.view.zoom = s.zoom; } this.go(this.ui.screen);
+  },
+  focused(id) { this.lookAt = /tone|surface/.test(id || '') ? 'pitch' : 'air'; },
+  /** touch layout chosen in the settings */
+  dress() { const b = stage.style; b.setProperty('--ts', s.tsize); b.setProperty('--to', s.topac); b.setProperty('--tx', s.tx + 'px'); b.setProperty('--ty', s.ty + 'px'); stage.classList.toggle('lefty', s.thand === 'l'); },
+  /** picture settings in force: a level, or the player's own mix */
+  gfx() { return s.quality === 'custom' ? s.gfx : PRE[s.quality === 'auto' ? this.level : s.quality]; }, quality() { return numbers(this.gfx(), s); },
+  /** use them now, also in a match that is under way; calm: keep the resolution reached so far */
+  regfx(calm) { const q = this.quality(), v = this.view; if (v) { v.apply(q); renderer.shadowMap.enabled = q.shadow > 0; this.pr = calm ? Math.min(this.pr, q.pr) : q.pr; this.slow = 0; } layout(); },
+  goHome() { this.stack.length = 0; this.go('home'); },
+  go(screen) {
+    if (!this.match) { this.show = this.modes.stage(screen); this.studio.brand(this.modes.theme(screen), this.modes.trophy(screen)); } this.ui.show(screen); if (this.show && !this.match) this.ui.colors();
+    if (!this.match && this.ui.hero) { let k = this.kits(); if (this.show && this.show.gk) k = [this.show.T[0].gk, k[1]]; const T = this.pair(), st = this.show && this.show.star, P = T.map((t, i) => st && st[i] || this.modes.star(t)); const ids = T.map((t) => t.id), put = () => { if (this.pend === ids && !this.match && this.ui.hero) this.studio.teams(T, k, P); }; this.pend = ids; hasKits(ids) ? put() : kits(ids).then(put); this.measure(); if (screen !== 'hub' || this.tab !== 'ground') this.studio.drop(); } },
+  /** any prepared match: {src, home, level, ground, time, minutes, knockout, lock, start, pensOnly, done, ...} */
+  play(o) { this.mode = 'fix'; this.fix = { level: s.level, home: 0, ...o }; if (o.comp) { loadFace(o.comp); compArt(o.comp); } this.start(); },
+  lesson() { this.mode = 'train'; s.pens = false; this.start(() => { this.coach = new Coach(this); }); },
+  taught() { const m = this.modes.misc; m.tut = 1; this.modes.store('misc'); }, good() { Sound.ok(); },
+  start(after) {
+    if (this.mode !== 'fix') { this.fix = null; this.show = null; } const fx = this.fix, ids = this.pair().map((t) => t.id); if (!hasKits(ids)) { this.ui.show(''); $('#wipe').className = 'on'; kits(ids).then(() => { $('#wipe').className = ''; this.start(after); }); return; }
+    this.end(true); this.studio.drop(); const v = this.mode === 'versus', net = this.online, cam = () => s.camera, o = (i) => ({ get preset() { return s.preset; }, get autoSwitch() { return s.autoSwitch; }, camera: cam, index: i }), src = (d) => d.startsWith('pad') ? { pad: +d[3] } : d === 'touch' ? { touch: true } : { keys: d }, solo = (i) => new Controller({ get keys() { return s.keys; }, pad: 0, touch: true }, o(i)); let ctl;
+    if (net) { this.pads = {}; ctl = [[], []]; net.seats.forEach((q, i) => { const c = q.peer === net.me ? (this.ctl = solo(i)) : new RemotePad(i); if (q.peer !== net.me) this.pads[q.peer] = c; ctl[q.side].push(c); }); }
+    else if (v) { ctl = [[], []]; s.mp.forEach(([d, t], i) => { if (d) ctl[t].push(new Controller(src(d), o(i))); }); this.ctl = [...ctl[0], ...ctl[1]].find((c) => c.src.touch) || ctl[0][0] || ctl[1][0] || null; } else { this.ctl = solo(0); ctl = [[this.ctl], null]; }
+    const q = this.quality(), gr = fx && fx.ground ? fx.ground : s.stadium, train = this.mode === 'train', T = this.pair(), tm = fx && fx.time || s.time, me = net ? net.side : 0; const cfg = { teams: fx ? T : [{ ...T[0], tac: s.tac }, T[1]], controllers: ctl, level: fx ? fx.level : s.level, minutes: fx && fx.minutes || s.minutes, knockout: fx ? fx.knockout : s.pens, extra: !(fx && fx.extra === false), pensOnly: fx ? fx.pensOnly : s.pens && !train, start: fx && fx.start, lock: fx ? fx.lock : null, surface: s.surface, training: train, assist: s.assist, balance: s.balance, injuries: !v && !net && !train && !(fx && fx.start) };
+    const m = this.match = net && !net.host ? new NetMatch(cfg) : new Match(cfg); m.me = me; if (net) { if (net.host) this.caster = new Caster(m); else { m.local = this.ctl; this.ctl.team = m.teams[me]; } net.t0 = performance.now(); } this.clips = []; this.coach = null; $('#coach').hidden = true;
+    this.ui.show(''); this.wipe(320); this.view = new View(renderer, m, { post: this.post, quality: q, time: tm, camera: s.camera, zoom: s.zoom, kits: this.kits(), home: fx ? fx.home : 0, brand: fx && fx.comp ? { ...COMPS[fx.comp], mark: compArt(fx.comp).mark } : null, stadium: gr, tone: s.tone, wet: s.surface === 'wet' }); this.state = 'match'; this.paused = false; this.acc = 0; this.hs = 0; renderer.shadowMap.enabled = q.shadow > 0; this.view.onReplayEnd = () => { $('#rep').hidden = true; if (this.clip) return this.clipDone(); this.wipe(); m.afterGoal(); this.view.cut(); this.replayed = true; }; this.pr = q.pr; this.slow = 0; this.ft = 16; $('#hud').hidden = false; $('#hud').style.visibility = ''; this.ui.hudStart(m); const tc = coarse || lastInput() === 'touch'; this.useTouch(v ? !!(this.ctl && this.ctl.src.touch) : tc); layout(); this.ui.hud(m, 0); this.opener(); if (!this.wait) Sound.whistle(1); if (!m.pens) m.events.length = 0;
+    this.ui.toast(train ? 'Sân tập' : fx && fx.title || ground(gr).name, train ? 'Sút, tạt và phối hợp thoải mái' : fx && fx.sub || ground(gr).city, null, fx && fx.sub ? 3.4 : 2.4); const op = m.teams[1]; if (!op.controller && !train && !m.pens && !m.remote) this.ui.toast(`${op.src.name}: ${op.sty.name}`, op.sty.text, null, 2.8); if (after) after();
+  },
+  // ---- saved goals: watch again on the result screen, or write one to a file
+  runClip() { const k = this.clips[this.clip.k], v = this.view; if (!k || !v) return; ui.show(''); $('#hud').style.visibility = 'hidden'; $('#rep').hidden = false; v.playClip(k); if (this.clip.save) { layoutClip(true); this.rec = new ClipRecorder(renderer.domElement, k); } },
+  async clipDone() { const c = this.clip, r = this.rec, k = this.clips[c.k]; this.clip = null; this.rec = null; layoutClip(false); if (r) { const blob = await r.stop(), n = k.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/[^\w]+/g, '-') || 'ban-thang', q = await saveFile(`chin-muoi-${n}-${k.min}.${r.ext}`, blob); this.clipMsg = q === 'ok' ? 'Đã lưu clip.' : q === 'no' ? '' : 'Chưa lưu được clip trên thiết bị này.'; } if (this.match) this.go('result'); },
+  end(keep) { this.clip = null; this.rec = null; if (!keep) { this.fix = null; if (this.online) { const l = this.modes.lobby; this.online = null; if (l) { l.live = false; if (l.host) l.set({ s: null, go: null }); else l.set({ i: null }); } } } this.caster = null; $('#coach').hidden = true; this.coach = null; if (this.view) { this.view.dispose(); this.view = null; } this.match = null; this.state = 'menu'; $('#hud').hidden = true; Sound.bed(0); $('#swipe').hidden = true; this.swipe.kind = ''; this.wait = 0; $('#opener').hidden = true; layout(); },
+  useTouch(on) { this.touchOn = on; $('#touch').hidden = !on; if (this.view) this.view.o.touch = on; stage.classList.toggle('is-touch', on); tkey = ''; if (on) drawTouch(this.match); },
+  /** two seconds of broadcast before kick-off: competition, round, the two sides */
+  opener() { const f = this.fix, e = $('#opener'); this.wait = 0; e.hidden = true; if (!f || !f.comp || this.online || f.start) return; const q = COMPS[f.comp], T = f.src; e.style.cssText = look(f.comp) + `;--bg:url(${new URL(`assets/comps/${f.comp}-bg.svg`, document.baseURI).href})`; e.innerHTML = `<div class="op1"><img src="${markUrl(f.comp)}" alt=""><div><b>${say(f.comp, q.word)}</b><span>${f.stage || q.kind}</span></div></div><div class="op2"><div><img src="${crestUrl(T[0].id)}" alt=""><span>${T[0].name}</span></div><i></i><div><img src="${crestUrl(T[1].id)}" alt=""><span>${T[1].name}</span></div></div>`; e.hidden = false; this.wait = 2.6; },
+  wipe(ms = 90) { const w = $('#wipe'); if (this.fix && this.fix.comp && ms === 90) ms = 210; w.className = 'on'; setTimeout(() => { w.className = ''; }, ms); },
+  measure() { const R = stage.getBoundingClientRect(); this.rects = [...document.querySelectorAll('[data-hero]')].map((e) => { const b = e.getBoundingClientRect(); return { i: +e.dataset.hero, x: b.x - R.x, y: b.y - R.y, w: b.width, h: b.height }; }).filter((q) => q.w > 20 && q.h > 40); },
+  /** the sheet behind tables is plain; heroes stand in the studio */
+  drawMenu(dt) {
+    const sc = this.ui.screen; if (Math.abs(renderer.getPixelRatio() - menuPr()) > .01) layout();
+    if (sc === 'gfx') { const q = this.quality(), up = W.h > W.w, t = ALL[s.t0], u = ALL[s.t1]; this.studio.stadium({ quality: q, time: 'dusk', stadium: s.stadium, tone: s.tone, wet: s.surface === 'wet', colors: [t.home.a, t.home.b], away: [u.away.a, u.away.b] }, dt, W.w, W.h, 'air', up ? [0, 0] : [-W.w * .17, W.h * .02]); renderer.shadowMap.enabled = q.shadow > 0; return; }
+    if (sc === 'hub' && this.tab === 'ground') { const q = this.quality(), k = this.kits(), up = W.h > W.w; this.studio.stadium({ quality: { ...q, shadow: q.shadow ? 2048 : 0, crowd: q.crowd * .7 }, time: s.time, stadium: s.stadium, tone: s.tone, wet: s.surface === 'wet', colors: [ALL[s.t0].home.a, ALL[s.t0].home.b], away: [k[1].a, k[1].b] }, dt, W.w, W.h, this.lookAt, up ? [0, W.h * .16] : [-W.w * .17, W.h * .02]); renderer.shadowMap.enabled = q.shadow > 0; return; }
+    this.studio.draw(dt, W.w, W.h, this.ui.hero ? this.rects || [] : [], sc !== 'hub' || this.tab === 'rules' || this.tab === 'seats');
+  },
+  pads4(set) { return SLOTS.map((q) => { const [i, t] = SETS[set][q.id]; return `<div class="tb ${q.id === 'C' ? 'hot' : ''}" style="right:${q.r}px;bottom:${q.b}px;width:${q.w}px;height:${q.w}px">${ic(i)}<span>${t}</span></div>`; }).join(''); },
+};
+window.app = app; app.modes = new Modes(app); const ui = app.ui = new UI(app);
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: s.quality === 'custom' ? !!s.gfx.aa : s.quality !== 'low', powerPreference: 'high-performance' }); renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor('#0b0f16', 1); app.studio = new Studio(renderer); app.post = app.studio.post = new Post(renderer); app.level = guess(renderer, coarse); const menuPr = () => app.ui.screen === 'gfx' ? app.quality().pr : Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2);
+// ---- stage layout: a phone held upright still gets a landscape match, turned a quarter
+const W = { w: 1, h: 1, rot: false };
+function layout() {
+  const iw = innerWidth, ih = innerHeight, sf = getComputedStyle($('#safe')), I = ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(sf['padding' + k]) || 0), rot = app.state === 'match' && app.touchOn && ih > iw * 1.05; W.rot = rot; W.w = rot ? ih : iw; W.h = rot ? iw : ih; stage.classList.toggle('rot', rot); stage.style.width = W.w + 'px'; stage.style.height = W.h + 'px'; stage.style.transform = rot ? `translateX(${iw}px) rotate(90deg)` : '';
+  const J = rot ? [I[1], I[2], I[3], I[0]] : I; W.in = J; ['--st', '--sr', '--sb', '--sl'].forEach((k, i) => stage.style.setProperty(k, J[i] + 'px')); app.still = 1; // notch and home bar, turned with the stage
+  renderer.setPixelRatio(app.state === 'match' ? app.pr : menuPr()); renderer.setSize(W.w, W.h, false); if (app.view) app.view.resize(W.w, W.h); if (app.state === 'menu') app.measure(); idleStick();
+}
+const pt = (e) => W.rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
+/** clips are drawn upright, so give the crop enough pixels */
+function layoutClip(on) { if (!app.view) return; if (on) { app.held = app.pr; app.pr = Math.max(app.pr, 1280 / W.h); } else if (app.held) { app.pr = app.held; app.held = 0; } layout(); }
+$('#opener').addEventListener('pointerdown', () => { if (app.wait < 2.2) app.wait = Math.min(app.wait, .25); });
+app.swipe = new Swipe($('#swipe'), app, (e) => pt(e), () => [W.w, W.h]);
+addEventListener('resize', layout); document.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+// ---- touch layer: four slots. What a slot does, and its name, follow the state of play.
+const SLOTS = [{ id: 'A', r: 0, b: 0, w: 94 }, { id: 'B', r: 108, b: 0, w: 80 }, { id: 'C', r: 3, b: 109, w: 87 }, { id: 'D', r: 103, b: 93, w: 70 }];
+// slot: [icon, name, action, swipe-up label, swipe-down label]
+const SETS = {
+  att: { A: ['sprint', 'Tốc độ', 'sprint', 'Đẩy dài'], B: ['pass', 'Chuyền', 'pass', 'Bổng', 'Một hai'], C: ['shoot', 'Sút', 'shoot', 'Lốp', 'Cuộn'], D: ['through', 'Chọc khe', 'through', 'Bổng'] },
+  def: { A: ['tackle', 'Tranh bóng', 'defend'], B: ['swap', 'Đổi người', 'l1'], C: ['slide', 'Xoạc', 'lob'], D: ['two', 'Hỗ trợ', 'r1', '', 'Thủ môn'] },
+};
+const X = { long: ['lob', 'Chuyền dài', 'lob'], cross: ['cross', 'Tạt', 'lob'], head: ['head', 'Đánh đầu', 'shoot'], clear: ['clear', 'Phá bóng', 'lob'], punt: ['lob', 'Phát dài', 'lob'], near: ['pass', 'Ném gần', 'pass'], far: ['lob', 'Ném xa', 'lob'], kick: ['ball', 'Giao bóng', 'pass'], short: ['pass', 'Phối hợp', 'pass'], hang: ['cross', 'Treo bóng', 'lob'], call: ['pass', 'Gọi bóng', 'pass'], callT: ['through', 'Gọi chọc khe', 'through'] };
+function buttonSet(m) { // -> [state, {slot: definition}]
+  const T = m && m.teams[m.me || 0]; if (!T) return ['att', SETS.att]; const S = app.seat(T), A = SETS.att, r = m.phase === 'restart' && m.rs, b = m.ball, a = S && S.a;
+  const lk = T.lock; if (m.pens && m.phase === 'play') return ['none', {}];
+  if (r) { if (r.team !== T.i || r.go || r.taker !== a) return ['none', {}]; switch (r.type) { case 'kickoff': return ['set', { B: X.kick }]; case 'penalty': return ['none', {}]; case 'throw': return ['set', { B: X.near, C: X.far }]; case 'corner': return ['set', { B: X.short, C: X.cross }]; case 'goalkick': return ['set', { B: A.B, C: X.punt }]; default: return ['set', Math.hypot(T.dir * 52.5 - r.x, r.z) < 36 ? { B: A.B, C: A.C, D: X.hang } : { B: A.B, C: X.hang }]; } }
+  if (m.phase !== 'play') return ['none', {}]; if (m.held) return m.held.T === T && !lk ? ['set', { B: A.B, C: X.punt }] : ['none', {}];
+  const att = m.owner ? m.owner.T === T : T.att !== false, x = (a ? a.x : b.x) * T.dir, high = !m.owner && b.y > 1.25 && a && Math.hypot(b.x - a.x, b.z - a.z) < 16;
+  if (lk && att && m.owner && m.owner !== lk) return ['att', { A: A.A, B: X.call, D: X.callT }];
+  if (att) return ['att', { A: A.A, B: A.B, C: high && x > 34 ? X.head : x < 2 ? X.long : A.C, D: a && x > 28 && Math.abs(a.z) > 14 ? X.cross : A.D }];
+  return ['def', { ...SETS.def, ...(lk ? { B: undefined, D: undefined } : {}), C: high && x < 8 ? X.clear : SETS.def.C }];
+}
+let tkey = '', tmode = '', since = 0, els = {}, cur = {};
+for (const q of SLOTS) {
+  const e = document.createElement('div'); e.className = 'tb'; e.style.cssText = `right:${q.r}px;bottom:${q.b}px;width:${q.w}px;height:${q.w}px`; $('.btns').append(e); els[q.id] = e; let id = null, x0 = 0, y0 = 0, act = null, t0 = 0, def = null, late = 0;
+  e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); Sound.init(); def = cur[q.id]; if (!def || (q.id !== 'A' && performance.now() - since < 240 && tmode !== 'set')) return; id = ev.pointerId; act = def[2]; t0 = performance.now(); try { e.setPointerCapture(id); } catch {} [x0, y0] = pt(ev); const n = act === 'defend' ? 'sprint' : act; touch.btn[n] = touch.tap[n] = true; touch.flick[n] = null; e.classList.add('dn'); clearTimeout(late); if (def[3] || def[4]) late = setTimeout(() => { if (id !== null) e.classList.add('var'); }, 170); navigator.vibrate && navigator.vibrate(8); });
+  e.addEventListener('pointermove', (ev) => { if (ev.pointerId !== id) return; const [, y] = pt(ev), dy = y - y0, f = dy < -26 && def[3] ? 'up' : dy > 26 && def[4] ? 'down' : null; if (act !== 'defend') touch.flick[act] = f; if (act === 'r1') touch.btn.through = f === 'down'; e.querySelectorAll('em').forEach((m) => m.classList.toggle('pick', m.className.startsWith(f === 'up' ? 'u' : f === 'down' ? 'd' : '-'))); });
+  const up = (ev) => { if (ev.pointerId !== id) return; id = null; clearTimeout(late); const quick = performance.now() - t0 < 200; if (ev.type === 'pointerup') { if (act === 'sprint' && touch.flick.sprint === 'up') touch.knock = true; else if (act === 'sprint' && quick) touch.tap.skill = true; else if (act === 'defend' && quick) touch.tap.shoot = true; } if (act === 'defend') { touch.btn.sprint = touch.btn.pass = false; } else touch.btn[act] = false; if (act === 'r1') touch.btn.through = false; e.classList.remove('dn', 'var'); e.querySelectorAll('em').forEach((m) => m.classList.remove('pick')); act = null; }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+  e.live = () => { if (act === 'defend') { const m = app.match, S = m && app.seat(m.teams[m.me || 0]), a = S && S.a, o = m && m.owner; touch.btn.pass = !!(tmode === 'def' && o && a && o.T !== a.T && performance.now() - t0 > 90 && Math.hypot(o.x - a.x, o.z - a.z) < 24); } }; e.drop = () => { id = null; act = null; clearTimeout(late); e.classList.remove('dn', 'var'); };
+}
+function drawTouch(m) {
+  const [mode, set] = buttonSet(m), key = mode + SLOTS.map((q) => set[q.id] ? set[q.id][1] : '-').join(); for (const k in els) els[k].live(); if (key === tkey) return; if (mode !== tmode) since = performance.now(); tkey = key; tmode = mode; cur = set;
+  for (const q of SLOTS) { const e = els[q.id], d = set[q.id]; e.classList.toggle('off', !d); if (d) { e.classList.toggle('hot', q.id === 'C'); e.innerHTML = `${ic(d[0])}<span>${d[1]}</span>${d[3] ? `<em class="u">↑ ${d[3]}</em>` : ''}${d[4] ? `<em class="d">↓ ${d[4]}</em>` : ''}`; } }
+}
+const stick = $('.stick'), knob = $('.stick i'), padEl = $('#touch .pad'); let sid = null, sx = 0, sy = 0;
+function idleStick() { if (sid !== null) return; const J = W.in || [0, 0, 0, 0]; stick.style.left = s.thand === 'l' ? W.w - 98 - J[1] + 'px' : 98 + J[3] + 'px'; stick.style.top = W.h - 92 - J[2] + 'px'; knob.style.transform = ''; stick.classList.remove('on'); }
+padEl.addEventListener('pointerdown', (e) => { if (sid !== null) return; e.preventDefault(); Sound.init(); sid = e.pointerId; try { padEl.setPointerCapture(sid); } catch {} [sx, sy] = pt(e); sx = Math.max(62, sx); sy = Math.min(W.h - 62, sy); stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.classList.add('on'); });
+padEl.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; const [x, y] = pt(e); let dx = (x - sx) / 50, dy = (y - sy) / 50; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; if (m > 1.6) { sx = x - dx * 80; sy = y - dy * 80; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; } } touch.x = m < .1 ? 0 : dx; touch.y = m < .1 ? 0 : dy; knob.style.transform = `translate(${dx * 42}px,${dy * 42}px)`; });
+const sup = (e) => { if (e.pointerId !== sid) return; sid = null; touch.x = touch.y = 0; idleStick(); }; padEl.addEventListener('pointerup', sup); padEl.addEventListener('pointercancel', sup); touch.onReset = () => { sid = null; idleStick(); for (const k in els) els[k].drop(); };
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && app.state === 'match' && !app.touchOn && app.mode !== 'versus' && !ui.screen) { app.useTouch(true); layout(); } }, true);
+
+// ---- events from the simulation
+const WHY = { offside: 'Việt vị', foul: 'Phạm lỗi' };
+function handle(e) {
+  const m = app.match, v = app.view, near = (n) => n; switch (e.type) {
+    case 'kick': Sound.kick(e.v, e.kind === 'touch'); if (e.kind === 'shot') { const S = m.lastKicker && m.seatOf(m.lastKicker), c = S && S.c; if (c && c.src.pad !== undefined) rumble(c.src.pad, .3 + e.v / 60, .6, 120); else if (c && app.touchOn && navigator.vibrate) navigator.vibrate(18); } break;
+    case 'touch': Sound.kick(3, true); break; case 'bounce': if (e.v > 2) Sound.tone(120, 60, Math.min(.2, e.v * .02), .07); break;
+    case 'post': Sound.post(); if (e.v > 4) { Sound.ooh(); v.shake = .25; excite = .8; } break; case 'net': v.st.hitNet(e.side); Sound.net(); break;
+    case 'shot': excite = Math.max(excite, .3 + e.xg); if (e.by && m.isUser(e.by) && !app.online && e.v > 21) app.hs = .055; if (e.v > 23) v.punch = Math.min(1, (e.v - 18) / 14); break;
+    case 'injury': if (e.p && e.p.T.controller) { ui.toast('Chấn thương', `${e.p.info.name}, vào Chiến thuật để thay người`, null, 2.6); Sound.ooh(); } break; case 'sub': if (e.p && m.phase !== 'half') ui.toast('Thay người', `${e.p.info.name} vào sân`, null, 1.3); break; case 'save': excite = .7; e.held ? Sound.clap() : Sound.ooh(); Sound.thud(); break; case 'miss': excite = .55; if (e.near) Sound.ooh(); break; case 'slide': Sound.slide(); break; case 'tackle': Sound.thud(); break; case 'bump': Sound.thud(); break;
+    case 'dead': if (e.why || e.kind === 'penalty') Sound.whistle(1); if (e.kind === 'penalty') { ui.flash('Phạt đền', e.who ? e.who.info.name + ' phạm lỗi' : '', e.card); Sound.boo(); excite = .9; } else if (e.why) { ui.flash(e.card === 'red' ? 'Thẻ đỏ' : e.card === 'yellow' ? 'Thẻ vàng' : WHY[e.why], e.who ? e.who.info.name : m.teams[1 - e.team].src.name, e.card); if (e.card) Sound.boo(); } else if (e.kind === 'corner') ui.toast('Phạt góc', m.teams[e.team].src.name, null, 1.2); break;
+    case 'advantage': ui.flash('Lợi thế', m.teams[e.team].src.name, null, 1.5); break; case 'card': ui.flash(e.card === 'red' ? 'Thẻ đỏ' : 'Thẻ vàng', e.who ? e.who.info.name : '', e.card); Sound.boo(); break;
+    case 'plan': { const T = m.teams[e.team]; if (m.teams[1 - e.team].controller && e.mental !== 1) ui.toast(e.mental === 2 ? `${T.src.name} dồn lên tấn công` : `${T.src.name} lùi về giữ tỷ số`, '', null, 2); break; }
+    case 'cut': app.wipe(); v.cut(); break; case 'restart': m.applySent(); break;
+    case 'goal': v.goalT = v.t; v.goalX = m.ball.x; app.goalAt = 0; app.goalEv = e; app.replayed = false; excite = 1.25; Sound.goal(); Sound.whistle(1); v.confetti(Math.sign(m.ball.x) || 1, [app.kits()[e.team].a, app.kits()[e.team].b, '#ffffff']); for (const T of m.teams) for (const S of T.seats) if (S.c.src.pad !== undefined) rumble(S.c.src.pad, 1, .8, 500); if (app.touchOn && navigator.vibrate) navigator.vibrate([60, 40, 120]); break;
+    case 'shootout': Sound.whistle(2); ui.toast('Đá luân lưu', 'Năm lượt mỗi đội', null, 2); ui.pens(m); break; case 'call': Sound.tone(620, 780, .10, .09); break;
+    case 'pen': ui.pens(m); if (e.ok) { Sound.goal(); excite = 1; } else Sound.ooh(); ui.toast(e.ok ? 'Vào' : 'Hỏng', e.by ? e.by.info.name : '', null, 1.2); break;
+    case 'added': ui.toast(`Bù giờ ${e.min} phút`); break; case 'halftime': Sound.whistle(2, true); break; case 'fulltime': Sound.whistle(3, true); Sound.goal(); break;
+  }
+}
+let excite = .1, lastT = 0, due = 0; const STEP = 1 / 60;
+const anyPress = () => { const c = app.match.teams.flatMap((t) => t.seats.map((S) => S.c)).filter((q) => q.raw); return c.some((q) => { const p = q.apPrev || {}, b = q.raw().b; q.apPrev = b; return Object.keys(b).some((k) => b[k] && !p[k]); }); };
+/** one frame, and how long our own code took for it */
+function frame(now) { const a = performance.now(); tick(now); app.work = (app.work || 0) + (performance.now() - a - (app.work || 0)) * .05; }
+function tick(now) {
+  requestAnimationFrame(frame); if (s.cap) { const P = s.cap === 2 ? 32.6 : 16.3; if (now < due - 1.5) return; due = Math.max(due + P, now - P); } const raw = Math.min(.1, (now - lastT) / 1000 || 0); lastT = now; nav.poll(raw);
+  if (app.state === 'menu') { app.drawMenu(raw); Sound.bed(0); return; }
+  const m = app.match, v = app.view, net = app.online; { const f = v.replay ? 'cine' : m.phase === 'goal' && app.goalAt > .7 ? 'cine' : v.behind ? 'behind' : ''; if (app.hf !== f) { app.hf = f; $('#hud').className = f; } }
+  if (app.clip) { v.excite = .8; Sound.bed(.7, raw); v.frame(raw, 1); if (app.rec) app.rec.frame(raw); return; }
+  if (app.paused) { if (app.still) { app.still = 0; v.frame(0, 1); } Sound.bed(.25); return; } if (net && !linkUp(raw)) return;
+  if (app.wait > 0) { app.wait -= raw; if (app.wait < 2.1 && anyPress()) app.wait = Math.min(app.wait, .25); if (app.wait <= .25) $('#opener').classList.add('out'); if (app.wait <= 0) { app.wait = 0; $('#opener').hidden = true; $('#opener').classList.remove('out'); Sound.whistle(1); } v.excite = .6; Sound.bed(.7, raw); v.frame(raw, 1); return; }
+  // adaptive resolution
+  app.ft += (raw * 1000 - app.ft) * .03; if (s.fps) { const e = $('#fps'), t = Math.round(1000 / app.ft) + ' FPS'; if (e.textContent !== t) e.textContent = t; } if (document.visibilityState === 'visible' && !app.held) { app.slow += raw; if (app.slow > 2.5) { app.slow = 0; const max = app.quality().pr, low = Math.min(.7, max), tg = s.cap === 2 || app.held30 ? 33.3 : 16.7; let p = app.pr; if (p >= max - .01) app.ftFull = app.ft; if (app.held30 && app.ft < 28) app.held30 = false;
+      // half the pixels and not a hair faster, with the processor idle: the browser itself is holding us at 30 (energy saver, embedded view). Keep the picture sharp
+      if (s.adapt && !app.held30 && p <= low + .01 && max > low && Math.abs(app.ft - 33.3) < 1.2 && Math.abs(app.ft - app.ftFull) < 1.2 && app.work < 9) { app.held30 = true; p = max; } else if (!s.adapt) p = max; else if (app.ft > tg * 1.44 && p > low) p = Math.max(low, p * .85); else if (app.ft < tg * 1.05 && p < max) p = Math.min(max, p * 1.08); else if (app.ft > tg * 1.44 && s.quality === 'auto' && app.level !== 'low') { app.level = app.level === 'high' ? 'mid' : 'low'; app.regfx(true); p = app.pr; ui.toast('Đã hạ mức đồ họa', 'Để trận đấu chạy mượt hơn', null, 2.2); } if (Math.abs(p - app.pr) > .02) { app.pr = p; renderer.setPixelRatio(p); renderer.setSize(W.w, W.h, false); } } }
+  if (v.replay) { v.excite = .5; v.frame(raw, 1); Sound.bed(.5, raw); if (v.replay && v.replay.f - v.replay.a > 12 && anyPress()) { v.replay = null; v.rec = []; v.onReplayEnd(); } return; }
+  let sc = 1; if (m.phase === 'goal') { app.goalAt += raw; if (app.goalAt < .5 && !net) sc = .45; } if (app.hs > 0) { app.hs -= raw; sc = .06; } // a breath when the boot meets the ball
+  app.acc += raw * sc; let n = 0; while (app.acc >= STEP && n < 7) { app.acc -= STEP; n++; v.save(); m.update(STEP); if (net && ++net.n % 2 === 0) net.host ? net.lobby.set({ s: app.caster.packet() }) : net.lobby.set({ i: m.input() }); if (m.events.length) { const E = m.events; m.events = []; for (const e of E) handle(e); } } if (n === 7) app.acc = 0;
+  excite += ((.07 + Math.max(0, Math.abs(m.ball.x) - 26) * .011) - excite) * Math.min(1, raw * .55); v.excite = m.phase === 'goal' ? 1.2 : excite; app.swipe.update(m, raw); v.aimAt = app.swipe.kind === 'shot' && app.touchOn && !app.swipe.used ? null : app.swipe.kind === 'shot' || (m.phase === 'restart' && m.rs.go) ? app.swipe.aim : null; v.frame(raw * sc, app.acc / STEP); ui.hud(m, raw); if (app.coach) app.coach.update(raw); Sound.bed(.42 + Math.min(1, excite) * .8, raw); if (app.touchOn) { drawTouch(m); const c = app.ctl; if (c && c.ctx) for (const q in els) { const d = cur[q], k = d && d[2], p = k && c.prev[k] && c.ctx[k] ? c.pw(k) : 0; if (els[q].p !== p) { els[q].p = p; els[q].style.setProperty('--p', p.toFixed(2)); } } }
+  if (m.phase === 'goal') { const t = app.goalAt, g = app.goalEv; if (g && t > .7 && !g.shown) { g.shown = 1; ui.goalBanner(g, m); } if (g && t > 1.15 && !g.kept && !m.training) { g.kept = 1; const k = v.keep(), l = m.goals[m.goals.length - 1]; if (k && l && k.frames.length > 40) { app.clips.push({ ...k, name: l.name || 'Bàn thắng', min: l.min, score: m.teams.map((q) => q.score), ids: m.teams.map((q) => q.src.id) }); if (app.clips.length > 8) app.clips.shift(); } } if (m.remote) return; const skip = !net && t > 1.6 && anyPress(); if (t > 5.4 || skip) { ui.goalBanner(null); if (!net && !app.replayed && v.startReplay()) { app.replayed = true; app.wipe(); $('#rep').hidden = false; } else { app.wipe(); m.afterGoal(); v.cut(); } } } else if (m.remote && app.goalEv) { app.goalEv = null; ui.goalBanner(null); }
+  if (m.phase === 'half' && net) { if (m.pt > .5 && !app.ht) { app.ht = 1; ui.toast(m.half === 1 ? 'Hết hiệp một' : 'Nghỉ giữa hiệp phụ', 'Trận đấu tiếp tục sau vài giây', null, 4); } if (net.host && m.pt > 6) { app.wipe(); m.startSecond(); v.cut(); } } else app.ht = 0;
+  if (((m.phase === 'half' && !net) || m.phase === 'full') && m.pt > 1.8 && !ui.screen) { app.paused = true; ui.goalBanner(null); touch.reset(); if (m.phase === 'full') app.over(m); ui.show('result'); $('#hud').style.visibility = 'hidden'; }
+}
+/** keep an online match fed; false when it has ended here */
+function linkUp(dt) {
+  const net = app.online, m = app.match, L = net.lobby, R = L.R; if (!R) { gone('Mất kết nối với phòng.'); return false; } const P = R.peers();
+  if (net.host) { for (const id in app.pads) { const p = P.find((q) => q.peer === id), c = app.pads[id]; if (p) { c.lost = 0; c.feed(p.presence.i); } else if ((c.lost = (c.lost || 0) + dt) > 4) { const q = net.seats.find((x) => x.peer === id); for (const T of m.teams) T.seats = T.seats.filter((S) => S.c !== c); delete app.pads[id]; ui.toast('Một người đã rời trận', q ? q.name : '', null, 2.4); } } return true; }
+  const h = P.find((q) => q.presence.h); if (h && h.presence.s) m.apply(h.presence.s); if (m.silent > 3 && m.phase !== 'full') { if (!net.warn) { net.warn = 1; ui.toast('Đang chờ chủ phòng', '', null, 3); } } else net.warn = 0; if ((m.silent > 8 || (!h && m.silent > 3)) && m.phase !== 'full') { gone('Chủ phòng đã rời trận.'); return false; } return true;
+}
+function gone(t) { app.end(); app.modes.lobby && app.modes.lobby.leave(); app.modes.act('online'); ui.ask({ t: 'Trận đấu dừng lại', p: t, acts: [['close', 'Đã hiểu']] }); }
+const nav = new MenuNav((k, src) => {
+  if (app.gate) { if (src === 'pad') app.open(); return; }
+  stage.classList.toggle('on-pad', src === 'pad'); if (app.state === 'match' && !app.paused) { if (k === 'start' || (k === 'back' && src === 'keys')) app.act('pause'); if ((k === 'ml' || k === 'mr') && app.mode !== 'versus' && !app.online) { const T = app.match.teams[0], q = Math.max(0, Math.min(2, T.mental + (k === 'mr' ? 1 : -1))); if (q !== T.mental) { T.mental = q; ui.toast('Lối chơi', MENTAL[q].name, null, 1); } } return; }
+  if (k === 'back') { if (ui.screen === 'pause') app.act('resume'); else if (ui.dlg) app.act('x-close'); else if (ui.screen === 'hub') app.act('home'); else if (/controls|settings|gfx|tactics/.test(ui.screen)) app.act('back'); else { const b = document.querySelector('#ui .top > .ibtn[data-act]'); if (b) b.click(); } } else if (k === 'start') { if (ui.screen === 'pause') app.act('resume'); } else if (k === 'tl' || k === 'tr') { const L = [...document.querySelectorAll('#ui .tabs button')], i = L.findIndex((b) => b.classList.contains('cur')); if (L.length) L[(i + (k === 'tr' ? 1 : -1) + L.length) % L.length].click(); } else if (/up|down|left|right|ok/.test(k)) ui.nav(k);
+});
+addEventListener('keydown', (e) => { if (/INPUT/.test(e.target.tagName)) { if (e.code === 'Enter') e.target.blur(); return; } if ((e.code === 'Enter' || e.code === 'NumpadEnter') && ui.screen) { e.preventDefault(); ui.nav('ok'); } if (/^Digit[123]$/.test(e.code) && app.state === 'match' && !app.paused && !app.online) { const T = app.match.teams[0], q = +e.code[5] - 1; if (T.mental !== q) { T.mental = q; ui.toast('Lối chơi', MENTAL[q].name, null, 1); } } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && app.state === 'match' && !app.paused && !app.online && !app.clip) app.act('pause'); });
+
+// ---- whole screen: the title waits for one tap, since browsers only allow it then
+app.shut = () => { app.gate = true; const L = $('#load'); L.classList.add('gate'); $('#load p').textContent = coarse ? 'Chạm để bắt đầu' : 'Nhấn phím bất kỳ hoặc bấm chuột để bắt đầu'; L.addEventListener('click', app.open); addEventListener('keydown', app.key = (e) => { if (/^(Tab|F\d+|Shift|Control|Alt|Meta)/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); app.open(); }, true); };
+app.open = () => { app.gate = false; removeEventListener('keydown', app.key, true); const L = $('#load'); if (!L) return; L.classList.add('out'); setTimeout(() => L.remove(), 400); };
+full.armed = s.full; full.start(() => s.full && !(app.state === 'match' && !app.paused));
+full.onchange = (on) => { layout(); ui.fulls(on); if (!on && !document.hidden && app.state === 'match' && !app.paused && !app.online && !app.clip) app.act('pause'); };
+
+// ---- boot
+(async () => { const bar = $('#load u'); let got = 0; try { Sound.setVol(s.vol, true); let art = 0; const grow = () => { bar.style.width = Math.min(92, got / 780000 * 60 + art / ART_COUNT * 32) + '%'; }; await Promise.all([loadPlayerAssets((n) => { got += n; grow(); }), loadArt(() => { art++; grow(); }, [...new Set([ALL[s.t0].id, ALL[s.t1].id])])]); await Promise.race([document.fonts ? Promise.all(['700 40px "Barlow Condensed"', '500 15px "Be Vietnam Pro"'].map((f) => document.fonts.load(f, 'ÀẠ90'))) : 0, new Promise((r) => setTimeout(r, 2500))]); bar.style.width = '100%'; app.dress(); layout(); app.goHome(); layout(); if (!app.modes.misc.tut) ui.ask({ t: 'Lần đầu ra sân?', p: 'Tập chuyền, sút và tranh bóng trong khoảng một phút.', acts: [['nolearn', 'Để sau', 'alt'], ['learn', 'Tập ngay']] }); requestAnimationFrame(frame); s.full && full.can && !full.on() ? app.shut() : app.open(); save.connect(); } catch (e) { console.error(e); $('#load p').textContent = 'Không tải được dữ liệu trận đấu. Hãy tải lại trang.'; } })();

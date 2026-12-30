@@ -1,0 +1,51 @@
+// Quiet help for a human player. None of it moves the ball by itself: it chooses the sensible man, forgives a rough press of a button,
+// and keeps a one-sided match against the computer from running away. Strength follows the difficulty; both parts can be switched off.
+import { PITCH } from './physics.js';
+const { hx: HX, goalHalf: GH } = PITCH;
+const cl = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, hyp = (x, y) => Math.sqrt(x * x + y * y);
+const HELP = [1, .8, .55, .35], EVEN = [1, .9, .65, .35];
+
+export const Assist = {
+  /** 0 none .. 1 most. Two humans against each other get the same, whatever the level */
+  setAssist(o) {
+    const A = this.teams.map((T) => T.seats.length > 0), l = cl(o.level ?? 1, 0, 3); this.duel = A[0] && A[1]; this.help = o.assist === false ? 0 : this.duel ? .5 : HELP[l]; this.even = o.balance === false || this.duel || !(A[0] || A[1]) || o.training ? 0 : EVEN[l]; this.flow = 0; this.surge = 0;
+  },
+  /** -1 the human is cruising .. 1 the human is under the cosh. Follows the score and the recent chances, slowly */
+  direct(dt) {
+    if (!this.even) return; const H = this.teams.find((T) => T.controller), A = this.opp(H); this.surge *= Math.exp(-dt / 55); let w = -(H.score - A.score) * .36 - this.surge * .45; if (Math.abs(w) < .2) w = 0; this.flow += (cl(w, -1, 1) - this.flow) * Math.min(1, dt / 14);
+  },
+  /** the same number as the computer's men feel it: above 0 they are a touch slower and less exact, below 0 sharper */
+  ease(T) { return T.controller ? 0 : this.flow * this.even; },
+
+  // ------------------------------------------------------------ choosing the man
+  /** how soon this man could deal with the ball; being on the wrong side of it, on the floor or mid-tackle costs time */
+  worth(p) {
+    const b = this.ball, q = this.owner ? null : this.target; if (q && q.T !== p.T && q.k && q.it) { const late = this.ttr(p, q.it.x, q.it.z); return (p.eta < q.it.t - .1 ? Math.min(late, p.eta) - .3 : late) + ((p.x - q.it.x) * p.T.dir > 1.2 ? .5 : 0) + (p.stun > 0 || p.act ? .6 : 0); } // a pass is on its way to one of theirs: who can cut it out, or be there when it arrives
+    return p.eta + ((p.x - b.x) * p.T.dir > 1.2 ? .5 : 0) + (p.stun > 0 || p.act ? .6 : 0);
+  },
+  autoSwitch(T, L, o, att) {
+    if (!att && !this.held && !T.lock) {
+      let f = null, m = 1e9; for (const p of L) { if (this.isUser(p)) continue; const s = this.worth(p); if (s < m) { m = s; f = p; } } let S = null;
+      for (const s of T.seats) { if (!s.a || s.a.off || s.a.k === 0) { if (f) { s.a = null; this.setActive(T, f, s); } S = null; break; } if (!S || this.worth(s.a) > this.worth(S.a)) S = s; }
+      for (const s of T.seats) s.next = f; // drawn on the pitch: who comes next
+      if (S && f && S.c.autoSwitch) {
+        const a = S.a, b = this.ball, d = T.dir, h = this.help, since = this.t - (S.sw || 0); if (S.kid !== this.kickId) { S.kid = this.kickId; S.kt = this.t; } const moved = !o && this.t - S.kt < .8, past = !!o && (a.x - b.x) * d > 1.5 && o.vx * d < -1.5; // a pass has gone elsewhere, or he has been beaten
+        const busy = this.busy(S) && S.c.state && S.c.state.hold && S.c.state.hold.pass && hyp(a.x - b.x, a.z - b.z) < 3.5 && !past; // in a duel: never take the man away
+        const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); if (!busy && since > wait && m < this.worth(a) - gain) this.setActive(T, f, S);
+      }
+    } else for (const s of T.seats) s.next = null;
+    if (!o && this.target && this.target.T === T && this.target.k && !this.isUser(this.target)) this.setActive(T, this.target, T.seats.includes(this.passSeat) ? this.passSeat : null);
+  },
+
+  // ------------------------------------------------------------ finishing and passing
+  /** the side of the goal with more of it showing, past the keeper and the bodies in the way */
+  openCorner(p) {
+    const d = p.T.dir, gx = d * HX, b = this.ball, O = this.opp(p.T).players; let best = 0, bs = -9; for (const a of [-.86, -.7, .7, .86]) { const z = a * GH, D = hyp(gx - b.x, z - b.z) || 1, ux = (gx - b.x) / D, uz = (z - b.z) / D; let s = -Math.abs(a) * .12; for (const o of O) { if (o.off) continue; const rx = o.x - b.x, rz = o.z - b.z, l = rx * ux + rz * uz; if (l < .4 || l > D + 1) continue; const e = Math.abs(rx * uz - rz * ux), r = o.k ? .75 : 2.6; if (e < r) s -= (1 - e / r) * (o.k ? .7 : 1); } if (s > bs) { bs = s; best = a; } } return best;
+  },
+  /** a press held a little too long or too short still gives a sensible shot from that distance */
+  shotPower(p, w) { const h = this.help, D = hyp(p.T.dir * HX - this.ball.x, this.ball.z), hi = D < 13 ? .62 : D < 20 ? .74 : .82, lo = D < 13 ? .16 : D < 20 ? .3 : .42; return w > hi ? lerp(w, hi, h * .85) : w < lo ? lerp(w, lo, h * .8) : w; },
+  /** he lines up the tackle and goes when the ball comes within reach, for a third of a second after the button */
+  lunge(p, i, mag, ux, uz, vm) {
+    const b = this.ball; if (i.press.shoot && this.help && !this.held) { const D = hyp(b.x + b.vx * .12 - p.x, b.z + b.vz * .12 - p.z); if (D > 1.45 && D < 3.6 && this.owner) { p.want = this.t + .22 + .18 * this.help; } else { p.want = 0; this.tackle(p, false); } return; } if (!(p.want > this.t)) return; const dx = b.x + b.vx * .12 - p.x, dz = b.z + b.vz * .12 - p.z, D = hyp(dx, dz) || 1; if (D < 1.4) { p.want = 0; this.tackle(p, false); return; } p.wx = dx / D * vm; p.wz = dz / D * vm; if (mag > .15) { p.wx = lerp(p.wx, ux * vm, .2); p.wz = lerp(p.wz, uz * vm, .2); } p.sprint = true;
+  },
+};
