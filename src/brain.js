@@ -132,7 +132,7 @@ export const Brain = {
     if (!o) {
       const it = p.it, mate = this.target && this.target.T === T, me = this.target === p; if (it && (me || (chase === 0 && !(mate && this.target.eta < p.eta + .5)) || (chase === 1 && !mate && !T.att && -b.x * d > 24 && p.eta < T.chasers[0].eta + .3))) {
         if (!me && T.ueta < p.eta + .7) { /* the human is on it */ } else {
-          if (b.y > 1.2 && this.aerial(p, hyp(d * HX - p.x, p.z) < 14 && Math.abs(p.z) < 10)) return; const D = hyp(it.x - p.x, it.z - p.z), v = Math.min(1, (D / Math.max(.1, it.t) * 1.15 + .8) / this.vmax(p)); this.go(p, it.x, it.z, me && T.att ? Math.max(v, .55) : 1); p.sprint = v > .85; if (D < 1.6) this.look(p, 3.4); return; }
+          if (b.y > 1.2 && this.aerial(p, hyp(d * HX - p.x, p.z) < 14 && Math.abs(p.z) < 10)) return; if (me) { const s = hyp(p.vx, p.vz), k = s > 3 ? 1 : 0; if (this.receive(p, k ? p.vx : d * 2, k ? p.vz : 0, dt)) return; } const D = hyp(it.x - p.x, it.z - p.z), v = Math.min(1, (D / Math.max(.1, it.t) * 1.15 + .8) / this.vmax(p)); if (!me && it.t < .5 && b.y < .8 && hyp(b.x - p.x, b.z - p.z) < 3) { this.pounce(p); return; } this.go(p, it.x, it.z, me && T.att ? Math.max(v, .55) : 1); p.sprint = v > .85; if (D < 1.6) this.look(p, 3.4); return; }
       } if (b.y > 1.3 && this.shotNear(p) && this.aerial(p, T.att)) return;
     }
     if (!T.att) return this.defend(p, o, L, dt); this.support(p, o, dt);

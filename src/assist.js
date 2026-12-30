@@ -24,6 +24,7 @@ export const Assist = {
     return p.eta + ((p.x - b.x) * p.T.dir > 1.2 ? .5 : 0) + (p.stun > 0 || p.act ? .6 : 0);
   },
   autoSwitch(T, L, o, att) {
+    for (const s of T.seats) if (s.a && s.a.k === 0 && !T.lock && o !== s.a && this.held !== s.a && this.target !== s.a) { const q = T.chasers.find((p) => !this.isUser(p)); if (q) this.setActive(T, q, s); } // the keeper has played it away
     if (!att && !this.held && !T.lock) {
       let f = null, m = 1e9; for (const p of L) { if (this.isUser(p)) continue; const s = this.worth(p); if (s < m) { m = s; f = p; } } let S = null;
       for (const s of T.seats) { if (!s.a || s.a.off || s.a.k === 0) { if (f) { s.a = null; this.setActive(T, f, s); } S = null; break; } if (!S || this.worth(s.a) > this.worth(S.a)) S = s; }
@@ -31,7 +32,7 @@ export const Assist = {
       if (S && f && S.c.autoSwitch) {
         const a = S.a, b = this.ball, d = T.dir, h = this.help, since = this.t - (S.sw || 0); if (S.kid !== this.kickId) { S.kid = this.kickId; S.kt = this.t; } const moved = !o && this.t - S.kt < .8, past = !!o && (a.x - b.x) * d > 1.5 && o.vx * d < -1.5; // a pass has gone elsewhere, or he has been beaten
         const busy = this.busy(S) && S.c.state && S.c.state.hold && S.c.state.hold.pass && hyp(a.x - b.x, a.z - b.z) < 3.5 && !past; // in a duel: never take the man away
-        const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); if (!busy && since > wait && m < this.worth(a) - gain) this.setActive(T, f, S);
+        const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); if (!busy && since > wait && m < this.worth(a) - gain) { this.setActive(T, f, S); const i = S.c.state; if (S.a === f && i) S.carry = { t: this.t, p: f, x: i.x, z: i.z, vx: f.vx, vz: f.vz }; }
       }
     } else for (const s of T.seats) s.next = null;
     if (!o && this.target && this.target.T === T && this.target.k && !this.isUser(this.target)) this.setActive(T, this.target, T.seats.includes(this.passSeat) ? this.passSeat : null);
