@@ -1,11 +1,13 @@
 // Fictional clubs and squads in real cities and countries, named the way unlicensed football games do it (city plus colour or nickname).
 // No real club name, badge, sponsor or player is used.
+import { LEAGUES, LEAGUE_ROWS, NAT_ROWS, MIX as FROM, SOUND, TONES } from './clubs.js';
+import { hash, kitsOf } from './heraldry.js';
 const SK = ['#f0c9a6', '#e3b088', '#d29a70', '#b97d54', '#96603c', '#6f442a', '#4c2e1d'];
 const HC = ['#15100d', '#241812', '#3b2617', '#5a3a1f', '#8a5a2b', '#c49a55', '#7a3318'];
 // img: artwork in assets/kits and assets/shirts. The colours feed the radar, the studio lights, numbers and long sleeves.
 // striped and hooped shirts: the colour they read as from the stands
 const MIX = { 'dma-home': '#521e7f', 'rtg-home': '#7cb096', 'tda-home': '#65202d', 'tda-away': '#cc7c87', 'cva-away': '#afd0e3', 'set-home': '#7b2d3d', 'lch-away': '#c4d5c5', 'ltr-home': '#cf5028', 'ltr-away': '#ebc0a2', 'vkg-home': '#836820', 'hjo-away': '#e9b4b8', 'cbr-home': '#4e326f', 'tor-home': '#ca6b6c', 'tor-away': '#694e26', 'sim-away': '#cad3e8', 'tem-home': '#a0cde5', 'tem-away': '#4c7992', 'tsu-away': '#e2838d', 'ryu-away': '#c7783e', 'val-home': '#868584', 'bri-home': '#7ab58e', 'gau-home': '#c3c1c8', 'gau-away': '#e1a833', 'gal-home': '#863652', 'gal-away': '#e9b1b8', 'ves-home': '#db9ba5', 'ves-away': '#c95364', 'zam-home': '#a16828', 'zam-away': '#e5d6c7', 'hos-away': '#f3c5c0', 'mer-home': '#9591ba', 'pam-home': '#b8dbef', 'pam-away': '#355ba9', 'kar-home': '#cb6e7b', 'lac-away': '#f4dfba' };
-export const shirt = (k) => MIX[k.img] || k.a;
+export const shirt = (k) => MIX[k.img] || k.mix || k.a;
 const kit = (img, a, b, trim, num, sleeve, socks, shorts, shortsNum) => ({ img, a, b, trim, num, sleeve, socks, shorts, shortsNum });
 export const REGIONS = ['Miền Bắc', 'Miền Nam'];
 export const TEAMS = [
@@ -128,21 +130,46 @@ export const NATS = [
 // made-up surnames with the sound of each country, and what its people tend to look like: [skin from, skin to, hair colours]
 const NAMES = [['Ash,Black,Cald,Dun,Hart,Lock,Mill,Thorn,Wake,West,Hol,Brad', 'worth,ley,ford,well,field,wood,man,by,more,croft'], ['Adil,Edi,Gil,Jair,Leo,Mar,Val,Wel,Ander,Jose,Ade,Clau', 'son,zinho,valdo,nilson,mar,ton,dinho,elson'], ['Koua,Kona,Baka,Dia,Zoko,Gba,Soua,Ama,Boka,Tia', 'dio,mba,kro,yo,ssan,goré,ra,lo,ko,bi'], ['Haya,Mori,Taka,Shi,Kuro,Ao,Nishi,Fuji,Oka,Mizu', 'moto,shima,kawa,da,hara,no,mura,zaki'], ['Bel,Mar,Du,La,Vau,Cha,Fon,Gir,Le,Pre', 'mont,lier,rand,vigne,dreau,court,tier,noir'], ['Bal,Ber,Cor,Es,Fer,Gal,Lu,Mon,Ol,Vi', 'dini,etti,maro,rano,sari,tero,vedra,zano,quera'], ['Al,Bar,Car,Fer,Gon,Lou,Mar,Pin,Ri,Tei', 'reira,valho,ceda,queira,tinho,medo,galves,veira,xeira'], ['Văn ,Minh ,Quang ,Đức ,Hữu ,Tuấn ,Công ,Xuân ,Hoàng ,Thanh ,Đình ,Ngọc ,Trọng ,Bá ,Việt ,Hồng ', 'Khôi,Kiệt,Lộc,Tín,Nhân,Phát,Trí,Bách,Khang,Thiện,Hiếu,Luân,An,Tùng,Sơn,Bình,Thắng,Đạt,Phong,Lực,Nghĩa,Quý'], ['Bach,Eisen,Falk,Grün,Hart,Kess,Lind,Rosen,Stein,Wald', 'mann,berg,hauer,ler,feld,brück,rich,meier'], ['Al,Be,Cal,Es,Gar,Lo,Mar,Or,Sal,Vi', 'varo,cedo,dera,riba,lana,mendi,quena,tega,zano'], ['Bal,Bar,Cas,Fio,Gal,Lom,Mar,Ros,Tor,Ver', 'dini,etti,ardi,elli,oni,ucci,ano,ini'], ['Thana,Kitti,Phan,Sura,Chana,Adi,Wira,Nara,Pong,Thita', 'wat,chai,pong,sak,kon,rit,phon,thep']].map((x) => x.map((y) => y.split(',')));
 const TONE = [[0, 1, [2, 3, 4, 5, 6]], [1, 4, [0, 1, 2]], [4, 6, [0, 1]], [0, 2, [0, 1]], [0, 5, [0, 1, 2, 3]], [0, 3, [0, 1, 2, 3]], [0, 3, [0, 1, 2]], [0, 2, [0, 1]], [0, 1, [2, 3, 4, 5]], [0, 2, [0, 1, 2, 3]], [0, 2, [0, 1, 2]], [1, 3, [0, 1]]];
+NAMES.push(...SOUND.slice(12)); TONE.push(...TONES);
 const used2 = new Set();
 /** a surname of country n, not used twice while there are free ones */
 export function nameOf(Q, n) { const [a, b] = NAMES[n]; for (let i = 0; ; i++) { const s = a[Math.floor(Q() * a.length)] + b[Math.floor(Q() * b.length)]; if (/(.)\1\1/.test(s)) continue; if (!used2.has(s) || i > 40) { used2.add(s); return s; } } }
 export function looks(R, n) { const [a, b, h] = TONE[n], sk = a + Math.floor(R() * (b - a + 1)), o = { skin: SK[sk], hairColor: HC[h[Math.floor(R() * h.length)]] }; if (sk < 4) o.hairStyle = HAIRS[Math.floor(R() * 10)]; return o; }
 /** where a player of a home club comes from: more than half are Vietnamese, the rest are signings from abroad. Returns country, looks and name. */
 export function origin(Q) { const nat = Q() < .56 ? 7 : [0, 1, 1, 2, 2, 3, 4, 5, 6][Math.floor(Q() * 9)], o = { nat, ...looks(Q, nat) }; if (nat === 7 || nat === 3) { o.hairStyle = ['crop', 'quiff', 'buzz', 'crop', 'quiff', 'long'][Math.floor(Q() * 6)]; if (Q() < .8) o.beard = 0; } o.name = nameOf(Q, nat); return o; }
-function build(t, ti) {
-  t.div = t.div || 0; const R = rng(ti * 977 + 31), Q = rng(ti * 131 + 5), N = t.nat === undefined ? [] : Array.from({ length: 16 }, () => nameOf(Q, t.nat)), F = FORMS[t.form], used = new Set(), bench = ['GK', 'CB', 'CM', 'LW', 'ST'];
-  const mk = (pos, name, i, drop) => { const p = { number: freeNumber(used, pos), name, pos, ...attrs(R, pos, t.atk, t.mid, t.def, drop), ...look(R, pos), ...(t.nat === undefined ? {} : { nat: t.nat, ...looks(R, t.nat) }), seed: ti * 100 + i + 1 }; return t.nat === undefined ? Object.assign(p, origin(Q)) : p; };
+function build(t, ti, blank) {
+  t.div = t.div || 0; const R = rng(ti * 977 + 31), Q = rng(ti * 131 + 5), N = t.nat === undefined || blank ? [] : Array.from({ length: 16 }, () => nameOf(Q, t.nat)), F = FORMS[t.form], used = new Set(), bench = ['GK', 'CB', 'CM', 'LW', 'ST'];
+  const mk = (pos, name, i, drop) => { const p = { number: freeNumber(used, pos), name, pos, ...attrs(R, pos, t.atk, t.mid, t.def, drop), ...look(R, pos), ...(t.nat === undefined ? {} : { nat: t.nat, ...looks(R, t.nat) }), seed: ti * 100 + i + 1 }; return t.nat === undefined && !blank ? Object.assign(p, origin(Q)) : p; };
   t.squad = F.map((f, i) => mk(f[0], N[i], i, 0)); t.bench = bench.map((b, i) => mk(b, N[11 + i], 11 + i, 5));
   t.squad[6].armband = true; t.tac = { line: [1, 1, 0, 1, 2, 0, 2, 1, 0, 2, 1, 1, 0, 0, 2, 1][ti % 16], press: [1, 1, 1, 0, 2, 1, 2, 1, 1, 2, 1, 1, 0, 1, 2, 0][ti % 16], width: [2, 1, 1, 0, 2, 1, 1, 1, 1, 2, 2, 0, 1, 1, 1, 0][ti % 16], build: [1, 0, 2, 1, 1, 1, 2, 0, 1, 2, 0, 1, 2, 1, 1, 0][ti % 16] }; t.ovr = Math.round((t.atk + t.mid + t.def) / 3); t.stars = Math.max(2.5, Math.min(5, Math.round((t.ovr - 62) / 5 * 2) / 2));
 }
-TEAMS.forEach(build); WORLD.forEach((t, i) => { t.div = 2; build(t, 16 + i); }); NATS.forEach((t, i) => { t.div = 3; build(t, 28 + i); });
+// ---- the wider world (clubs.js): the first 36 sides above keep their numbers, seeds and players
+const FAMED = new Set('Lozano,Nakamura,Christensen,Claudinho,Robinho,Edmilson,Danilson,Anderson,Marinho,Jadson,Gilson,Fabinho,Sandro,Leandro,Ronaldo,Romero,Carvalho,Martins'.split(',')), taken = SOUND.map(() => new Set()), SOFT = new Set([3, 7, 11, 12, 36, 37, 38, 39, 40, 41, 42]);
+function wide(Q, n, mine) { const [a, b] = SOUND[n]; for (let i = 0; ; i++) { const s = a[Math.floor(Q() * a.length)] + b[Math.floor(Q() * b.length)]; if (/(.)\1\1/i.test(s) || FAMED.has(s) || i < 80 && mine.has(s)) continue; if (!taken[n].has(s) || i > 25) { taken[n].add(s); mine.add(s); return s; } } }
+/** a side from the tables: its squad mixes players of the country with signings, a national side only has its own */
+function raise(t, ti, L) {
+  const h = hash(t.id + '!'), d = [[2, 0, -2], [-2, 0, 2], [1, 1, -2], [0, 0, 0], [2, -1, -1], [-1, 2, -1], [-1, -1, 2], [0, -2, 2]][h % 8]; t.form = Object.keys(FORMS)[[0, 1, 2, 2, 0, 3, 1, 0][(h >>> 4) % 8]]; t.atk = t.s + d[0]; t.mid = t.s + d[1]; t.def = t.s + d[2]; delete t.s; const home = t.nat; if (t.div < 2) delete t.nat; build(t, ti, 1);
+  const Q = rng(ti * 131 + 5), mine = new Set(), [own, out] = t.div === 3 ? [1, []] : FROM[t.lg] || [.62, [1, 1, 30, 29, 2, 5, 3, 12, 17]];
+  for (const p of [...t.squad, ...t.bench]) { p.nat = Q() < own ? home : out[Math.floor(Q() * out.length)]; Object.assign(p, looks(Q, p.nat)); if (SOFT.has(p.nat)) { p.hairStyle = ['crop', 'quiff', 'buzz', 'crop', 'quiff', 'long'][Math.floor(Q() * 6)]; if (Q() < .8) p.beard = 0; } p.name = wide(Q, p.nat, mine); }
+  L.push(t); return t;
+}
+const OLD = [...TEAMS, ...WORLD, ...NATS], NEW = [];
+/** the sixteen first home clubs: they own the cards, the daily match and the ladder */
+export const CORE = TEAMS.slice();
+TEAMS.forEach((t, i) => build(t, i)); TEAMS.forEach((t) => { t.lg = t.div ? 'v2' : 'v1'; }); WORLD.forEach((t, i) => { t.div = 2; build(t, 16 + i); }); NATS.forEach((t, i) => { t.div = 3; t.lg = 'nat'; build(t, 28 + i); });
+const SOUTH = new Set(['dni', 'sbn', 'lav', 'ntt', 'bdg']), PLAIN = [['g12', 0], ['g18', 74], ['g25', 74], ['g22', 75], ['g28', 76], ['g35', 77], ['g48', 80], ['g62', 83]];
+/** no ground of its own: a plain model that suits the club's size, dressed in its colours (see grounds.js) */
+const plain = (id, s, vn) => { const h = hash(id + '#'), L = PLAIN.filter(([g, m]) => s >= m && s < m + (m ? 7 : 75) && (g !== 'g25' || vn || h % 3 === 0)); return L[h % L.length][0] + '@' + id; };
+for (const L of LEAGUES) { for (const id of L.old || []) WORLD.find((t) => t.id === id).lg = L.id; const home = L.id === 'v1' || L.id === 'v2'; for (const [short, name, city, arena, s, body, legs, em, g] of LEAGUE_ROWS[L.id] || []) { const id = short.toLowerCase(); NEW.push(raise({ id, name, short, city, arena: arena + ', ' + city, ground: g ? (home ? g : g + '@' + id) : plain(id, +s, home), nat: L.nat, lg: L.id, em, div: home ? +(L.id === 'v2') : 2, ...(home ? { region: SOUTH.has(id) ? 1 : 0 } : {}), s: +s, ...kitsOf(id, body, legs) }, 36 + NEW.length, home ? TEAMS : WORLD)); } }
+for (const [short, name, s, body, legs, em, nat, g] of NAT_ROWS) { const id = short.toLowerCase(); NEW.push(raise({ id, name, short, arena: 'Sân quốc gia ' + name, ground: (g || (+s > 81 ? 'g62' : hash(id) % 2 ? 'g50' : 'g48')) + '@' + id, nat: +nat, lg: 'nat', em, div: 3, s: +s, ...kitsOf(id, body, legs) }, 36 + NEW.length, NATS)); }
 export const D1 = TEAMS.filter((t) => !t.div).map((t) => t.id), D2 = TEAMS.filter((t) => t.div).map((t) => t.id);
 /** every side that can be picked for a friendly: home clubs, foreign clubs, countries */
-export const ALL = [...TEAMS, ...WORLD, ...NATS];
+export const ALL = [...OLD, ...NEW];
+for (const t of [...WORLD, ...NATS]) if (!t.ground.includes('@')) t.ground += '@' + t.id;
+for (const [id, g] of Object.entries({ cva: 'thientruong', lac: 'trongdong', hvn: 'g18@hvn', cdi: 'g25@cdi', trd: 'g25@trd', bsa: 'g28@bsa', ltr: 'g12@ltr', lch: 'g22@lch', vru: 'g48@vru', nga: 'g35@nga', tem: 'g35@tem' })) OLD.find((t) => t.id === id).ground = g;
+/** the sides of a league, strongest first; LEAGUES in clubs.js has the order for pickers */
+export { LEAGUES };
+export const league = (lg) => ALL.filter((t) => t.lg === lg).sort((a, b) => b.ovr - a.ovr);
+export const leagueOf = (t) => LEAGUES.find((l) => l.id === t.lg);
 const BY = Object.fromEntries([OWN, ...ALL].map((t) => [t.id, t]));
 export const teamById = (id) => BY[id];

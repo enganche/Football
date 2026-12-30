@@ -37,6 +37,11 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/craft.js` | Thể lực hai tầng, động tác rê bóng, sút giả, luật lợi thế |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
 | `src/view.js` và các file dựng hình | Three.js |
+| `src/teams.js`, `src/clubs.js` | 266 đội: mỗi dòng trong `clubs.js` là một đội (tên, thành phố, sân, sức mạnh, áo, biểu tượng) |
+| `src/heraldry.js`, `src/flags.js`, `src/laurels.js` | Vẽ logo, áo đấu, cờ và áp phích giải từ các dòng đó |
+| `src/comps.js`, `src/season.js` | 21 giải đấu và cách chạy một mùa |
+| `src/grounds.js`, `src/stadium.js` | 15 sân có tên, 9 mẫu sân đổi màu theo đội nhà, và phần dựng hình |
+| `src/load.js`, `src/shaders.js` | Màn hình tải, chia việc dựng sân thành từng phần nhỏ, giữ lại shader giữa các trận |
 | `src/ui.js`, `src/screens.js`, `src/main.js` | Giao diện và luồng game |
 | `src/platform.js`, `server/game-server.js` | Phòng online và bảng chung |
 | `src/install.js` | Nhận ra iPhone, iPad và hướng dẫn đưa game ra màn hình chính |
@@ -67,6 +72,10 @@ Bấm Shift năm lần liền có thể làm Windows hỏi bật Phím dính (St
 ## Tên đội và giải
 
 Tên thành phố và quốc gia là thật, còn câu lạc bộ, logo, áo đấu, cầu thủ và giải đấu là hư cấu. Cách đặt theo lối PES và Football Manager: thành phố cộng màu áo hoặc biệt danh (Hà Nội Tím, Manchester Red, Torino Zebra), giải mang tên chung (Giải Ngoại Hạng Việt, Cúp C1 Liên Châu). Khi thêm đội mới, đừng dùng tên, logo hay tên cầu thủ của câu lạc bộ thật. Dữ liệu nằm ở `src/teams.js`, `src/comps.js` và `src/grounds.js`.
+
+Có 14 đội mỗi hạng ở Việt Nam, giải vô địch của 11 nước (Anh, Tây Ban Nha, Ý, Đức, Pháp, Brasil, Argentina, Mỹ, Ả Rập Xê Út, Nhật Bản, Hàn Quốc) và 44 đội tuyển. Thêm một đội: viết một dòng vào `src/clubs.js`, luôn ở cuối danh sách của giải đó. Thứ tự 36 đội đầu tiên không được đổi, vì bản lưu của người chơi ghi đội theo số thứ tự.
+
+Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu sân `g28` mang tên, màu ghế, vỏ và cảnh quanh sân của đội `bha`.
 
 ## Vài cơ chế nên biết
 

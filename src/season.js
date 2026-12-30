@@ -1,5 +1,5 @@
 // Competitions and careers. Pure data and rules: no DOM and no rendering, so whole seasons run headless in Node.
-import { COMPS } from './comps.js';
+import { COMPS, mainDraw } from './comps.js';
 import { TEAMS, FORMS, STATS, D1, D2, ovr, attrs, look, origin, freeNumber, teamById } from './teams.js';
 const R = Math.random, cl = (v, a, b) => v < a ? a : v > b ? b : v, pick = (L) => L[Math.floor(R() * L.length)], sum = (L, f) => L.reduce((s, x) => s + f(x), 0);
 
@@ -34,25 +34,27 @@ function robin(ids, twice) { const n = ids.length, L = shuffle(ids), out = []; f
 const tie = (h, a) => ({ h, a, r: null });
 export const KO = (n) => n === 16 ? 'Vòng 1/8' : n === 8 ? 'Tứ kết' : n === 4 ? 'Bán kết' : 'Chung kết';
 /** type: league (everybody twice), cup (straight knockout), group (groups of four, then knockout), swiss (one table, five rounds, top eight go on), season (league plus cup) */
-export function newComp(type, me, ids, all = TEAMS.map((t) => t.id), o = {}) {
+export function newComp(type, me, ids, all, o = {}) {
   const S = { type, me, groups: [], rounds: [], ko: [], cal: [], at: 0, sc: {}, as: {}, n: type === 'group' ? ids.length / 2 : type === 'swiss' ? 8 : type === 'cup' ? ids.length : 16 }; if (o.id) S.id = o.id; ids = ids || (D2.includes(me) ? D2 : D1);
-  if (type === 'league' || type === 'season') { S.groups = [ids.slice()]; S.rounds = robin(ids, true).map((m) => m.map(([h, a]) => tie(h, a))); S.cal = S.rounds.map((_, i) => ['L', i]); }
+  if (type === 'league' || type === 'season') { S.groups = [ids.slice()]; S.rounds = robin(ids, !o.once).map((m) => m.map(([h, a]) => tie(h, a))); S.cal = S.rounds.map((_, i) => ['L', i]); }
   if (type === 'group') { // four pots by strength, one from each pot in every group
     const L = ids.slice().sort((a, b) => teamById(b).ovr - teamById(a).ovr), n = L.length / 4, pots = [0, 1, 2, 3].map((k) => shuffle(L.slice(k * n, (k + 1) * n))); S.groups = Array.from({ length: n }, (_, g) => pots.map((p) => p[g])); const g = S.groups.map((x) => robin(x)); S.rounds = [0, 1, 2].map((i) => g.flatMap((x) => x[i]).map(([h, a]) => tie(h, a))); S.cal = [0, 1, 2].map((i) => ['L', i]);
   }
   if (type === 'swiss') { S.groups = [ids.slice()]; S.rounds = robin(ids).slice(0, 5).map((m) => m.map(([h, a]) => tie(h, a))); S.cal = S.rounds.map((_, i) => ['L', i]); }
   if (type === 'group' || type === 'swiss') for (let k = S.n, i = 0; k > 1; k /= 2) S.cal.push(['K', i++]);
   if (type === 'cup') { const q = o.paired ? ids : shuffle(ids); S.ko = [Array.from({ length: q.length / 2 }, (_, i) => tie(q[i * 2], q[i * 2 + 1]))]; for (let k = q.length, i = 0; k > 1; k /= 2) S.cal.push(['K', i++]); }
-  if (type === 'season') { const q = shuffle(all); S.ko = [Array.from({ length: 8 }, (_, i) => tie(q[i * 2], q[i * 2 + 1]))]; for (const [at, k] of [[12, 3], [9, 2], [5, 1], [2, 0]]) S.cal.splice(at, 0, ['K', k]); }
+  if (type === 'season') { const q = shuffle(all || mainDraw(me, D1, D2)), n = S.rounds.length; S.ko = [Array.from({ length: 8 }, (_, i) => tie(q[i * 2], q[i * 2 + 1]))]; for (const [at, k] of [[.857, 3], [.643, 2], [.357, 1], [.143, 0]]) S.cal.splice(Math.round(at * n), 0, ['K', k]); }
   return S;
 }
-/** a stand-alone tournament with its own identity */
-export const start = (id, me) => { const q = COMPS[id]; return newComp(q.format, me, q.field(me), undefined, { id, paired: q.paired }); };
+/** a stand-alone tournament with its own identity; once: a league with a single match against everybody */
+export const start = (id, me, once) => { const q = COMPS[id]; return newComp(q.format, me, q.field(me), undefined, { id, paired: q.paired, once }); };
 /** put a continental campaign between the dates of a season */
-function abroad(S, id) { S.eu = start(id, S.me); const n = S.eu.cal.length, at = n === 6 ? [3, 5, 8, 11, 14, 17] : [2, 4, 6, 8, 10, 13, 15, 17]; for (let i = n - 1; i >= 0; i--) S.cal.splice(at[i], 0, ['E', i]); }
+function abroad(S, id) { S.eu = start(id, S.me); const n = S.eu.cal.length, len = S.cal.length, at = (n === 6 ? [3, 5, 8, 11, 14, 17] : [2, 4, 6, 8, 10, 13, 15, 17]).map((x) => Math.round(x * len / 18)); for (let i = n - 1; i >= 0; i--) S.cal.splice(at[i], 0, ['E', i]); }
 /** dates of the season gone by, without the trips abroad */
 export const wk = (S) => { let n = 0; for (let i = 0; i < S.at; i++) if (S.cal[i][0] !== 'E') n++; return n; };
 export const isKo = (S, e = S.cal[S.at]) => !!e && (e[0] === 'K' || (e[0] === 'E' && S.eu.cal[e[1]][0] === 'K'));
+/** all dates of a season without the trips abroad: 18 with eight clubs, 30 with fourteen */
+export const weeks = (S) => S.cal.filter((e) => e[0] !== 'E').length;
 /** which competition a date belongs to */
 export const compAt = (S, e = S.cal[S.at], low = 0) => !e ? null : e[0] === 'E' ? S.eu.id : S.type === 'season' ? (e[0] === 'K' ? 'cup' : low ? 'second' : 'league') : S.id || S.type;
 /** clubs in the first knockout round; saves from before the second division had 8 or 4 */
@@ -71,7 +73,7 @@ export function table(S, g = 0) {
 export function advance(S, get, mineRes) {
   const e = S.cal[S.at]; if (!e) return []; if (e[0] === 'E') { const L = advance(S.eu, get, mineRes); S.at++; return L; } const L = ties(S, e), ko = e[0] === 'K'; for (const t of L) { t.r = mineRes && (t.h === S.me || t.a === S.me) ? mineRes : simulate(get(t.h), get(t.a), { ko, neutral: ko }); for (const g of t.r.g) for (const [by, as] of g) { if (by) S.sc[by] = (S.sc[by] || 0) + 1; if (as) S.as[as] = (S.as[as] || 0) + 1; } }
   if (ko && L.length > 1) { const w = L.map((t) => won(t.r) ? t.a : t.h), n = []; for (let i = 0; i < w.length; i += 2) n.push(tie(w[i], w[i + 1])); S.ko[e[1] + 1] = n; }
-  if (S.type === 'group' && e[0] === 'L' && e[1] === 2) { const t = S.groups.map((_, g) => table(S, g)), x = (a, b) => tie(t[a][0].id, t[b][1].id); S.ko[0] = t.length > 2 ? [x(0, 1), x(2, 3), x(1, 0), x(3, 2)] : [x(0, 1), x(1, 0)]; } if (S.type === 'swiss' && e[0] === 'L' && e[1] === 4) { const t = table(S), x = (a, b) => tie(t[a].id, t[b].id); S.ko[0] = [x(0, 7), x(3, 4), x(1, 6), x(2, 5)]; } S.at++; return L;
+  if (S.type === 'group' && e[0] === 'L' && e[1] === 2) { const t = S.groups.map((_, g) => table(S, g)), x = (a, b) => tie(t[a][0].id, t[b][1].id); const G = t.map((_, i) => i); S.ko[0] = [...G.filter((i) => i % 2 === 0).map((i) => x(i, i + 1)), ...G.filter((i) => i % 2).map((i) => x(i, i - 1))]; } if (S.type === 'swiss' && e[0] === 'L' && e[1] === 4) { const t = table(S), x = (a, b) => tie(t[a].id, t[b].id); S.ko[0] = [x(0, 7), x(3, 4), x(1, 6), x(2, 5)]; } S.at++; return L;
 }
 export const cupWinner = (S) => { const f = S.ko[S.ko.length - 1]; return f && f.length === 1 && f[0].r ? (won(f[0].r) ? f[0].a : f[0].h) : null; };
 /** How far a club got in the knockout: 0 none, 1 quarter-final, 2 semi-final, 3 final, 4 winner */
@@ -98,14 +100,14 @@ function addClub(w, id) {
 function world() { const w = { clubs: {}, nid: 0, div: {} }; for (const t of TEAMS) { addClub(w, t.id); w.div[t.id] = t.div; } return w; }
 const inDiv = (c, d) => Object.keys(c.div).filter((id) => c.div[id] === d);
 /** my league and cup, and the other division running beside them */
-function seasons(c, first) { const d = c.div[c.club]; c.S = newComp('season', c.club, inDiv(c, d), Object.keys(c.div)); c.S2 = newComp('league', null, inDiv(c, 1 - d)); const to = first ? (d ? null : ticket(inDiv(c, 0).sort((a, b) => teamById(b).ovr - teamById(a).ovr).indexOf(c.club) + 1, 0, 0)) : c.next; c.next = null; if (to) abroad(c.S, to); }
+function seasons(c, first) { const d = c.div[c.club]; c.S = newComp('season', c.club, inDiv(c, d), mainDraw(c.club, inDiv(c, 0), inDiv(c, 1))); c.S2 = newComp('league', null, inDiv(c, 1 - d)); const to = first ? (d ? null : ticket(inDiv(c, 0).sort((a, b) => teamById(b).ovr - teamById(a).ovr).indexOf(c.club) + 1, 0, 0)) : c.next; c.next = null; if (to) abroad(c.S, to); }
 /** a place abroad: the top three go to one cup, fourth to sixth and the cup winners to the other */
 const ticket = (pos, low, cup) => !low && pos <= 3 ? 'group' : (!low && pos <= 6) || cup ? 'wave' : null;
 /** what the season abroad brought: {id, run, won, prize} */
 function abroadEnd(c) { const E = c.S.eu; if (!E) return null; const run = cupRun(E, c.club), won = cupWinner(E) === c.club, prize = E.id === 'group' ? 8 + run * 7 + (won ? 12 : 0) : 4 + run * 4 + (won ? 8 : 0); if (won) c.won.push([COMPS[E.id].name, c.year, E.id]); return { id: E.id, run, won, prize }; }
 /** saves from before the second division, contracts and injuries */
 export function upgrade(c) {
-  if (!c.div) { c.div = {}; for (const id of D1) c.div[id] = 0; for (const id of D2) { addClub(c, id); c.div[id] = 1; } c.S2 = null; for (const id in c.clubs) for (const p of c.clubs[id].sq) if (!p.con) sign(p, 1 + Math.floor(R() * 4)); for (const p of c.free || []) sign(p, 3); if (c.kind === 'mgr') { c.aca = []; c.scout = 1; c.cap = Math.round(sum(c.clubs[c.club].sq, (p) => p.wage) * 1.15); } } return c;
+  if (!c.div) { c.div = {}; for (const id of D1) c.div[id] = 0; for (const id of D2) { addClub(c, id); c.div[id] = 1; } c.S2 = null; for (const id in c.clubs) for (const p of c.clubs[id].sq) if (!p.con) sign(p, 1 + Math.floor(R() * 4)); for (const p of c.free || []) sign(p, 3); if (c.kind === 'mgr') { c.aca = []; c.scout = 1; c.cap = Math.round(sum(c.clubs[c.club].sq, (p) => p.wage) * 1.15); } } for (const t of TEAMS) if (!(t.id in c.div)) { addClub(c, t.id); c.div[t.id] = t.div; } return c; // clubs added later join the next season; the one under way keeps its table
 }
 /** Table of the other division; an old save without one gets a finished season. */
 function other(c) { if (!c.S2) c.S2 = newComp('league', null, inDiv(c, 1 - c.div[c.club])); while (!done(c.S2)) advance(c.S2, (id) => lineOf(c.clubs[id]), null); return table(c.S2); }
@@ -138,6 +140,8 @@ function simRatings(line, res, side) { const o = {}, w = won(res), d = w === nul
 // ------------------------------------------------------------------ manager career
 export const TRAIN = { bal: 'Cân bằng', atk: 'Tấn công', mid: 'Tuyến giữa', def: 'Phòng ngự', rest: 'Hồi phục' };
 const purse = (id) => { const t = teamById(id); return t.div ? Math.round(9 + Math.max(0, t.ovr - 73) * 2) : Math.round(Math.max(20, 28 + (t.ovr - 79) * 7)); };
+/** prize money for a place: eight steps stretched over a table of n clubs */
+const purseAt = (L, pos, n) => { const x = (pos - 1) * 7 / Math.max(1, n - 1), i = Math.floor(x); return Math.round(L[i] + ((L[i + 1] ?? L[i]) - L[i]) * (x - i)); };
 export class Manager {
   static create(club) {
     const w = world(), o = teamById(club).ovr, C = { v: 1, kind: 'mgr', club, year: 1, budget: purse(club), trust: 60, train: 'bal', ...w, S: null, S2: null, aca: [], scout: 1, free: [], offers: [], news: [], hist: [], won: [], talk: {}, stats: { w: 0, d: 0, l: 0 } };
@@ -145,7 +149,7 @@ export class Manager {
   }
   constructor(c) { this.c = c; } get my() { return this.c.clubs[this.c.club]; } money(v) { return v.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr'; }
   say(t) { this.c.news.unshift(t); this.c.news.length = Math.min(12, this.c.news.length); }
-  goals() { const c = this.c, low = c.div[c.club], r = inDiv(c, low).sort((a, b) => this.strength(b) - this.strength(a)).indexOf(c.club); c.goal = { pos: low ? Math.min(5, Math.max(2, r + 1)) : Math.min(6, Math.max(1, r + 1)), cup: low ? 1 : r < 2 ? 3 : r < 5 ? 2 : 1, young: 3 }; c.kids = 0; }
+  goals() { const c = this.c, low = c.div[c.club], n = inDiv(c, low).length, r = inDiv(c, low).sort((a, b) => this.strength(b) - this.strength(a)).indexOf(c.club); c.goal = { pos: low ? Math.min(Math.round(n * .62), Math.max(2, r + 1)) : Math.min(Math.round(n * .75), Math.max(1, r + 1)), cup: low ? 1 : r < 2 ? 3 : r < 5 ? 2 : 1, young: n > 8 ? 5 : 3 }; c.kids = 0; }
   strength(id) { const c = this.c.clubs[id]; if (!c) return teamById(id).ovr; return power(lineOf(c).xi, c.form).ovr; }
   line(id = this.c.club) { const c = this.c.clubs[id]; if (!c) return staticClub(id); if (id !== this.c.club) return lineOf(c); const g = (i) => c.sq.find((p) => p.id === i) || null, xi = c.xi.map(g); if (xi.includes(null)) { this.auto(); return this.line(); } return { form: c.form, xi, bench: c.bn.map(g).filter(Boolean), tac: c.tac, roles: c.roles }; }
   /** nobody injured or banned may start: the best free man for the slot steps in. Returns who had to leave. */
@@ -153,7 +157,7 @@ export class Manager {
   auto() { const m = this.my, b = lineOf(m); m.xi = b.xi.map((p) => p.id); m.bn = b.bench.map((p) => p.id); }
   setForm(f) { this.my.form = f; this.auto(); }
   swap(a, b) { const m = this.my, L = [m.xi, m.bn], at = (id) => { for (const q of L) { const i = q.indexOf(id); if (i >= 0) return [q, i]; } return null; }, x = at(a), y = at(b); if (x) x[0][x[1]] = b; if (y) y[0][y[1]] = a; }
-  get open() { const a = wk(this.c.S); return a < 5 || (a >= 9 && a < 13); }
+  get open() { const a = wk(this.c.S), n = weeks(this.c.S); return a < Math.round(n * .28) || (a >= Math.round(n * .5) && a < Math.round(n * .72)); }
   get wages() { return Math.round(sum(this.my.sq, (p) => p.wage) * 10) / 10; }
   // academy: four prospects twice a season, the real ceiling hidden inside a range
   intake() { const c = this.c; c.aca = Array.from({ length: 4 }, () => { const pos = pick(['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST']), p = fresh(c, pos, teamById(c.club).ovr - 21 + R() * 5 + c.scout * 1.5, 15 + Math.floor(R() * 3)); p.pot = Math.round(cl(ovr(p) + 8 + R() * (13 + c.scout * 3), 62, 95)); const w = 7 - c.scout; p.rng = [Math.max(ovr(p), p.pot - Math.floor(R() * w)), Math.min(97, p.pot + 1 + Math.floor(R() * w))]; return p; }); }
@@ -195,9 +199,9 @@ export class Manager {
   pass(res, played, ex) {
     const c = this.c, S = c.S, t = mine(S), line = this.line(), ko = isKo(S); if (t && !res) { res = simulate(this.line(t.h), this.line(t.a), { ko, neutral: ko }); played = simRatings(line, res, t.h === c.club ? 0 : 1); } const get = (id) => this.line(id); const other = {}; for (const id in c.clubs) if (id !== c.club) other[id] = get(id).xi; const eL = S.cal[S.at][0] === 'L', w0 = wk(S); advance(S, get, res); if (eL && c.S2 && !done(c.S2)) advance(c.S2, get, null); recover(this.my, played || null, c.train, ex); for (const p of this.my.sq) if (played && played[p.id] && p.inj > 0) this.say(`${p.name} chấn thương, nghỉ ${p.inj} trận.`); else if (played && played[p.id] && p.sus > 0) this.say(`${p.name} bị treo giò ${p.sus} trận.`); for (const [p, q] of this.repair()) this.say(`${q.name} thay ${p.name} trong đội hình.`); for (const id in other) recover(c.clubs[id], Object.fromEntries(other[id].map((p) => [p.id, 6.6])), 'bal');
     if (t) { const me = t.h === c.club ? 0 : 1, w = won(res), d = this.strength(c.club) - this.strength(me ? t.h : t.a), k = w === null ? cl(-d * .3, -2, 2) : w === me ? cl(3.5 - d * .25, 1.5, 6) : cl(-3.5 - d * .25, -6, -1.5); c.trust = cl(c.trust + k * (c.risk && w !== me ? 1.5 : 1), 0, 100); c.stats[w === null ? 'd' : w === me ? 'w' : 'l']++; if (w === me) c.budget = Math.round((c.budget + (S.cal[S.at - 1][0] === 'E' ? 1.6 : .8)) * 10) / 10; c.kids += line.xi.filter((p) => p.age < 22).length; for (const p of this.my.sq) p.mor = cl(p.mor + (w === null ? 0 : w === me ? 2 : -2), 5, 100); }
-    c.risk = 0; this.offersIn(); if (w0 === 8 && wk(S) === 9) { this.market(); this.intake(); this.say('Cửa sổ chuyển nhượng giữa mùa đã mở. Học viện có lứa mới.'); const n = this.my.sq.filter((p) => p.con <= 1); if (n.length) this.say(`Sắp hết hợp đồng: ${n.slice(0, 5).map((p) => p.name).join(', ')}.`); } if (!done(S) && R() < .55) this.event(); if (c.trust < 12) c.fired = true; if (done(S)) this.endYear(); return res;
+    c.risk = 0; this.offersIn(); const half = Math.round(weeks(S) * .5); if (w0 === half - 1 && wk(S) === half) { this.market(); this.intake(); this.say('Cửa sổ chuyển nhượng giữa mùa đã mở. Học viện có lứa mới.'); const n = this.my.sq.filter((p) => p.con <= 1); if (n.length) this.say(`Sắp hết hợp đồng: ${n.slice(0, 5).map((p) => p.name).join(', ')}.`); } if (!done(S) && R() < .55) this.event(); if (c.trust < 12) c.fired = true; if (done(S)) this.endYear(); return res;
   }
-  endYear() { const c = this.c, S = c.S, T = table(S), pos = T.findIndex((r) => r.id === c.club) + 1, run = cupRun(S, c.club), g = c.goal, ok = [pos <= g.pos, run >= g.cup, c.kids >= g.young * 5]; const low = c.div[c.club], move = moves(c), prize = (low ? [16, 12, 9, 7, 6, 5, 4, 3] : [30, 22, 17, 13, 10, 8, 6, 5])[pos - 1] + run * 3; c.trust = cl(c.trust + (ok[0] ? 12 : -14) + (ok[1] ? 6 : -5) + (ok[2] ? 4 : 0), 0, 100); if (pos === 1) c.won.push([COMPS[low ? 'second' : 'league'].name, c.year, low ? 'second' : 'league']); if (cupWinner(S) === c.club) c.won.push([COMPS.cup.name, c.year, 'cup']); c.hist.push({ y: c.year, club: c.club, pos, run, low }); const eu = abroadEnd(c); c.next = ticket(pos, low, cupWinner(S) === c.club); c.sum = { low, move, eu, next: c.next, free: this.my.sq.filter((p) => p.con <= 1).map((p) => p.name), pos, run, ok, prize, best: Object.entries(S.sc).sort((a, b) => b[1] - a[1])[0], champ: T[0].id, cup: cupWinner(S) }; if (c.trust < 25) c.fired = true; }
+  endYear() { const c = this.c, S = c.S, T = table(S), pos = T.findIndex((r) => r.id === c.club) + 1, run = cupRun(S, c.club), g = c.goal, ok = [pos <= g.pos, run >= g.cup, c.kids >= g.young * 5]; const low = c.div[c.club], move = moves(c), prize = purseAt(low ? [16, 12, 9, 7, 6, 5, 4, 3] : [30, 22, 17, 13, 10, 8, 6, 5], pos, T.length) + run * 3; c.trust = cl(c.trust + (ok[0] ? 12 : -14) + (ok[1] ? 6 : -5) + (ok[2] ? 4 : 0), 0, 100); if (pos === 1) c.won.push([COMPS[low ? 'second' : 'league'].name, c.year, low ? 'second' : 'league']); if (cupWinner(S) === c.club) c.won.push([COMPS.cup.name, c.year, 'cup']); c.hist.push({ y: c.year, club: c.club, pos, run, low }); const eu = abroadEnd(c); c.next = ticket(pos, low, cupWinner(S) === c.club); c.sum = { low, move, eu, next: c.next, free: this.my.sq.filter((p) => p.con <= 1).map((p) => p.name), pos, run, ok, prize, best: Object.entries(S.sc).sort((a, b) => b[1] - a[1])[0], champ: T[0].id, cup: cupWinner(S) }; if (c.trust < 25) c.fired = true; }
   nextYear() { const c = this.c; c.budget = Math.round(c.budget + c.sum.prize + (c.sum.eu ? c.sum.eu.prize : 0) + Math.max(0, this.strength(c.club) - 70)); shift(c); c.sum = null; c.year++; for (const id in c.clubs) { const k = c.clubs[id]; if (id === c.club) { k.sq = k.sq.filter((p) => --p.con > 0); this.fill(id); } else for (const p of k.sq) if (--p.con < 1) sign(p, 3); } newYear(c); this.my.sq.forEach((p) => { delete p.role; }); seasons(c); c.cap = Math.round(Math.max(c.cap, sum(this.my.sq, (p) => p.wage) * 1.1) * (c.div[c.club] ? 1 : 1.04)); this.intake(); c.offers = []; this.goals(); this.market(); this.auto(); this.event(); this.say(`Mùa ${c.year} bắt đầu.`); }
   /** after the sack: two smaller clubs offer a job */
   jobs() { return TEAMS.filter((t) => t.id !== this.c.club && this.c.div[t.id] === this.c.div[this.c.club]).sort((a, b) => this.strength(a.id) - this.strength(b.id)).slice(0, 3); }

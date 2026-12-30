@@ -1,15 +1,18 @@
 // Runs the long modes: tournaments, both careers and the card club. Turns a finished match into season, career or reward data.
-import { TEAMS, ALL, teamById, LOOKS, OWN, ovr, rng } from './teams.js';
-import { COMPS, FINAL } from './comps.js';
+import { TEAMS, CORE, ALL, league, teamById, LOOKS, OWN, ovr, rng } from './teams.js';
+import { COMPS, FINAL, TABS } from './comps.js';
 import * as S from './season.js';
 import * as C from './cards.js';
 import { save } from './save.js';
 import { Lobby } from './net.js';
 import { setTac } from './tactics.js';
 import { daily, judge, rung, SCEN, dayKey } from './extras.js';
-import { GROUNDS } from './grounds.js';
+import { GROUNDS, built } from './grounds.js';
 import { card, coin, lines } from './screens.js';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), pick = (L) => L[Math.floor(Math.random() * L.length)];
+
+/** the next side of the same league, by strength, that is not the other one */
+export const beside = (n, d, not) => { const L = league(ALL[n].lg).map((t) => ALL.indexOf(t)); let i = L.indexOf(n); do i = (i + d + L.length) % L.length; while (L[i] === not); return L[i]; };
 
 export class Modes {
   constructor(app) { this.a = app; this.comp = {}; this.misc = {}; this.mgr = this.pro = this.club = null; this.lobby = new Lobby(() => { const u = app.ui; if (u && u.screen === 'online' && !u.dlg) u.show('online'); }); this.mt = this.pt = 'next'; this.kt = 'play'; this.pickId = 'hda'; this.form = this.blank(); for (const n of ['comp', 'mgr', 'pro', 'club', 'misc']) this.load(n); }
@@ -76,7 +79,7 @@ export class Modes {
       case 'njoin': { const c = (d.v || this.form.code || '').toUpperCase().replace(/[^A-Z]/g, ''); if (c.length === 4 && this.nick()) { this.lobby.enter(c, this.nick(), false).then((ok) => { if (ok) this.watch(); }); setTimeout(() => { if (this.lobby.R && !this.lobby.host && !this.lobby.met) { this.lobby.leave(); this.lobby.err = 'Không có phòng nào với mã này.'; go('online'); } }, 5000); } else { this.lobby.err = c.length === 4 ? 'Hãy nhập tên của bạn.' : 'Mã phòng gồm bốn chữ cái.'; go('online'); } break; }
       case 'nleave': this.lobby.leave(); go('online'); break;
       case 'nside': this.lobby.side = 1 - this.lobby.side; this.lobby.set({ t: this.lobby.side }); this.lobby.change(); break;
-      case 'nteam': { const g = this.lobby.cfg, i = +d.i; do g.t[i] = (g.t[i] + +d.d + ALL.length) % ALL.length; while (g.t[0] === g.t[1]); this.lobby.set({ cfg: g }); go('online'); break; }
+      case 'nteam': { const g = this.lobby.cfg, i = +d.i; g.t[i] = beside(g.t[i], +d.d, g.t[1 - i]); this.lobby.set({ cfg: g }); go('online'); break; }
       case 'nstart': this.hostStart(); break;
       // draft and friends
       case 'dform': this.dr = C.Draft.start(d.v); K.c.draft = this.dr.d; if (K.c.freeDraft) K.c.coins -= C.DRAFT_COST; K.c.freeDraft = 1; this.store('club'); go('draft'); break;
@@ -91,12 +94,21 @@ export class Modes {
       case 'klv': this.kl = +d.v; go('c90'); break;
       // tournaments
       case 'comp': go('comp'); break;
-      case 'ctype': { const r = this.comp[d.v]; this.ct = d.v; this.cv = null; if (r) { this.cur = r; go('compRun'); } else { const L = COMPS[d.v].pool(), f = ALL[a.s.t0].id; this.pickId = L.includes(f) ? f : L[0]; go('compNew'); } break; }
+      case 'cptab': this.cpt = d.v; ui.screen = ''; go('comp'); break;
+      case 'conce': this.once = +d.v; go('compNew'); break;
+      case 'ctype': { const r = this.comp[d.v]; this.ct = d.v; this.once = +TABS[2][2].includes(d.v); this.cv = null; if (r) { this.cur = r; go('compRun'); } else { const L = COMPS[d.v].pool(), f = ALL[a.s.t0].id; this.pickId = L.includes(f) ? f : L[0]; go('compNew'); } break; }
       case 'cpick': case 'mpick': this.pickId = d.v; go(ui.screen); break;
-      case 'cstart': this.cur = this.comp[this.ct] = { S: S.start(this.ct, this.pickId) }; this.store('comp'); go('compRun'); break;
+      case 'plg': this.pl = d.v; go(ui.screen); break;
+      // the list of all sides, for a friendly or an online room
+      case 'teams': { const net = ui.screen === 'online', t = net ? this.lobby.cfg.t : [a.s.t0, a.s.t1], i = +d.i; this.tp = { i, net, back: ui.screen, lg: ALL[t[i]].lg, cur: ALL[t[i]].id, off: ui.screen === 'home' ? '' : ALL[t[1 - i]].id }; go('teams'); break; }
+      case 'tlg': this.tp.lg = d.v; go('teams'); break;
+      case 'tback': go(this.tp.back); break;
+      case 'tpick': { const q = this.tp, n = ALL.findIndex((t) => t.id === d.v); if (q.net) { const g = this.lobby.cfg; if (this.lobby.R && g) { g.t[q.i] = n; this.lobby.set({ cfg: g }); } } else a.side(q.i, n); go(q.back); break; }
+      case 'cstart': this.cur = this.comp[this.ct] = { S: S.start(this.ct, this.pickId, COMPS[this.ct].format === 'league' && !!this.once) }; this.store('comp'); go('compRun'); break;
       case 'cview': this.cv = d.v; go('compRun'); break;
-      case 'cagain': this.ct = this.cur.S.id || this.cur.S.type; delete this.comp[this.ct]; this.store('comp'); this.pickId = this.cur.S.me; this.cur = null; go('compNew'); break;
+      case 'cagain': this.ct = this.cur.S.id || this.cur.S.type; delete this.comp[this.ct]; this.store('comp'); this.pickId = this.cur.S.me; this.once = +TABS[2][2].includes(this.ct); this.cur = null; go('compNew'); break;
       case 'cend': while (!S.done(this.cur.S)) S.advance(this.cur.S, S.staticClub, null); this.store('comp'); go('compRun'); break;
+      case 'cskip': for (let i = 0; i < 5 && !S.done(this.cur.S); i++) S.advance(this.cur.S, S.staticClub, null); this.store('comp'); go('compRun'); break;
       case 'csim': S.advance(this.cur.S, S.staticClub, null); this.store('comp'); go('compRun'); break;
       case 'cplay': { const c = this.cur.S, t = S.mine(c), home = t.h === c.me, src = (id) => { const s = S.staticClub(id); return S.srcOf(id, s); }, ko = S.isKo(c); this.play({ src: [src(c.me), src(home ? t.a : t.h)], home: home ? 0 : 1, knockout: ko, ...this.venue(c.id || c.type, c, c.cal[c.at], t), done: (m) => { S.advance(c, S.staticClub, this.read(m, home).r); this.store('comp'); this.out('compRun'); } }); break; }
       // manager
@@ -163,17 +175,17 @@ export class Modes {
   open(k) { const L = this.club.open(k); if (!L) return; this.a.ui.dlg = null; this.club.mark(); this.store('club'); this.got = L; this.reveal = !matchMedia('(prefers-reduced-motion:reduce)').matches; this.a.go('opening'); }
   match90(mode, foe, lv, pal) { const K = this.club; this.play({ src: [K.src(), pal ? pal.src : C.Club90.foe(foe)], home: 0, ground: K.c.ground, level: lv, done: (m) => { const q = this.read(m, true), T = m.teams[0], by = {}, add = (u, n) => { if (u) by[u] = (by[u] || 0) + n; }; for (const l of T.log || []) add(l.info.u, l.goals + l.assists); for (const p of T.players) add(p.info.u, p.goals + p.assists); const r = K.finish({ mode, gf: q.gf, ga: q.ga, win: q.w === 0 ? 1 : q.w === null ? 0 : -1, lv, by, in: [...T.players.map((p) => p.info.u), ...(T.log || []).map((l) => l.info.u)] }); this.store('club'); this.gifted(r.up ? `Lên ${C.divName(K.c.div)}` : 'Phần thưởng', lines([...r.out.map(([t, n]) => [t, n ? coin(n) : '']), ['Tổng cộng', coin(r.coins)], ...(r.up ? [['Quà thăng hạng', K.c.div < 4 ? 'Gói Ngôi Sao' : 'Gói Vàng']] : []), ...(mode === 'rank' && !r.up ? [['Điểm hạng', `${K.c.pts} / ${C.NEED}`]] : []), ...(r.evo ? [[`${esc(r.evo.name)} tiến hóa`, `Chỉ số ${r.evo.o}`]] : [])]), 'c90'); } }); }
   // ---- one-off situations
-  scen(s, A, B, level, end) { this.play({ src: [A, B === A ? TEAMS[(TEAMS.indexOf(A) + 1) % 16] : B], ground: A.ground, level, time: s.time, minutes: s.minutes, start: s.start, pensOnly: s.pensOnly, knockout: s.knockout, title: s.name, sub: s.text, done: (m) => { const r = judge(s, m); end(r); this.gifted(r.ok ? 'Hoàn thành' : 'Chưa đạt', `<div class="rt"><b class="w">${r.pts}</b><span>${esc(s.name)}</span></div>` + lines(r.rows.map(([n, v]) => [n, (v > 0 ? '+' : '') + v])), 'day'); } }); }
+  scen(s, A, B, level, end) { this.play({ src: [A, B === A ? CORE[(CORE.indexOf(A) + 1) % CORE.length] : B], ground: A.ground, level, time: s.time, minutes: s.minutes, start: s.start, pensOnly: s.pensOnly, knockout: s.knockout, title: s.name, sub: s.text, done: (m) => { const r = judge(s, m); end(r); this.gifted(r.ok ? 'Hoàn thành' : 'Chưa đạt', `<div class="rt"><b class="w">${r.pts}</b><span>${esc(s.name)}</span></div>` + lines(r.rows.map(([n, v]) => [n, (v > 0 ? '+' : '') + v])), 'day'); } }); }
   post() { const D = this.misc.day; if (D) save.publish('daily', { k: D.k, s: D.best, n: this.nick() || 'Người chơi', t: Date.now() }).then(() => this.board()); }
   board() { save.board('daily', (c) => c.where('k', '==', dayKey()).orderBy('s', 'desc').limit(20)).then((L) => { this.top = L; if (this.a.ui.screen === 'day' && !this.a.ui.dlg) this.a.ui.show('day'); }); }
   friends() { save.board('squads', (c) => c.orderBy('t', 'desc').limit(30)).then((L) => { this.pals = L; const u = this.a.ui; if (u.screen === 'c90' && this.kt === 'pals' && !u.dlg) u.show('c90'); }); }
   // ---- online
   nick() { const n = (this.form.nick || this.misc.nick || '').trim().slice(0, 14); if (n && n !== this.misc.nick) { this.misc.nick = n; this.store('misc'); } return n; }
   hostCfg() { const s = this.a.s, L = this.lobby; if (!L.R) return; L.cfg = { t: [s.t0, s.t1] }; L.set({ cfg: L.cfg, go: null, s: null }); }
-  hostStart() { const L = this.lobby, s = this.a.s, P = L.players(); if (P.length < 2 || !P.some((p) => p.side === 0) || !P.some((p) => p.side === 1)) { this.a.ui.ask({ t: 'Chưa đủ người', p: 'Mỗi đội cần ít nhất một người.', acts: [['close', 'Đã hiểu']] }); return; } L.set({ s: null }); const g = { id: Date.now() % 1e8, t: L.cfg.t, seats: P.map((p) => [p.peer, p.side, p.name]), g: s.stadium, tm: s.time, mn: s.minutes, ko: s.pens ? 1 : 0 }; L.live = true; L.set({ go: g }); L.sync(); this.netStart(g); }
+  hostStart() { const L = this.lobby, s = this.a.s, P = L.players(); if (P.length < 2 || !P.some((p) => p.side === 0) || !P.some((p) => p.side === 1)) { this.a.ui.ask({ t: 'Chưa đủ người', p: 'Mỗi đội cần ít nhất một người.', acts: [['close', 'Đã hiểu']] }); return; } L.set({ s: null }); const g = { id: Date.now() % 1e8, t: L.cfg.t, seats: P.map((p) => [p.peer, p.side, p.name]), g: this.a.gid(ALL[L.cfg.t[0]]), tm: s.time, mn: s.minutes, ko: s.pens ? 1 : 0 }; L.live = true; L.set({ go: g }); L.sync(); this.netStart(g); }
   /** a guest follows the host's start signal */
   watch() { const L = this.lobby; L.onPeers = () => { const g = L.go; if (!L.host && g && g.id !== this.gid && this.a.state === 'menu' && Array.isArray(g.seats)) { this.gid = g.id; L.live = true; this.netStart(g); } }; L.onPeers(); }
-  netStart(g) { const L = this.lobby, me = L.R && L.R.peers().find((p) => p.sameTab), T = (g.t || []).map((i) => ALL[i | 0]); if (!me || !T[0] || !T[1] || T[0] === T[1]) return; const seats = g.seats.slice(0, 4).map((q) => ({ peer: String(q[0]), side: q[1] ? 1 : 0, name: String(q[2] || '').slice(0, 14) })), mine = seats.find((q) => q.peer === me.peer); if (!mine) { L.live = false; return; } this.a.online = { lobby: L, host: L.host, me: me.peer, side: mine.side, seats, n: 0 }; this.play({ src: T, ground: GROUNDS.some((x) => x.id === g.g) ? g.g : 'arch', time: g.tm, minutes: Math.max(2, Math.min(10, +g.mn || 3)), knockout: true, pensOnly: !!g.ko, level: 2, title: seats.filter((q) => !q.side).map((q) => q.name).join(' + ') + ' gặp ' + seats.filter((q) => q.side).map((q) => q.name).join(' + '), sub: ' ', done: () => { L.live = false; if (L.host && L.R) L.set({ go: null, s: null }); L.sync(); this.a.go('online'); } }); }
+  netStart(g) { const L = this.lobby, me = L.R && L.R.peers().find((p) => p.sameTab), T = (g.t || []).map((i) => ALL[i | 0]); if (!me || !T[0] || !T[1] || T[0] === T[1]) return; const seats = g.seats.slice(0, 4).map((q) => ({ peer: String(q[0]), side: q[1] ? 1 : 0, name: String(q[2] || '').slice(0, 14) })), mine = seats.find((q) => q.peer === me.peer); if (!mine) { L.live = false; return; } this.a.online = { lobby: L, host: L.host, me: me.peer, side: mine.side, seats, n: 0 }; this.play({ src: T, ground: built(g.g) ? g.g : 'arch', time: g.tm, minutes: Math.max(2, Math.min(10, +g.mn || 3)), knockout: true, pensOnly: !!g.ko, level: 2, title: seats.filter((q) => !q.side).map((q) => q.name).join(' + ') + ' gặp ' + seats.filter((q) => q.side).map((q) => q.name).join(' + '), sub: ' ', done: () => { L.live = false; if (L.host && L.R) L.set({ go: null, s: null }); L.sync(); this.a.go('online'); } }); }
   proGift(g) { const c = this.pro.c, t = g.st, l = c.log[0]; this.gifted(`${l.s[0]} : ${l.s[1]} trước ${teamById(l.o).name}`, `<div class="rt"><b class="w">${String(t.r).replace('.', ',')}</b><span>Điểm đánh giá</span></div>` + lines([['Bàn thắng', t.g], ['Kiến tạo', t.a], ...g.task.map((k, i) => [k[2], g.hit[i] ? 'Đạt' : 'Chưa đạt']), ['Kinh nghiệm', '+' + g.xp], ...(g.up ? [[`Lên cấp ${c.lvl}`, `+${g.up * 3} điểm chỉ số`]] : [])]), 'pro'); }
   brief(t, r, next) { const n = (id) => teamById(id).name; this.gifted('Kết quả mô phỏng', `<div class="rt"><b class="w">${r.s.join(' : ')}</b><span>${n(t.h)} gặp ${n(t.a)}${r.p ? `, luân lưu ${r.p.join(' - ')}` : ''}</span></div>` + lines([0, 1].flatMap((i) => r.g[i].slice().sort((a, b) => a[2] - b[2]).map((g) => { const f = S.findPlayer(this.mgr.c, g[0]); return [f ? esc(f.p.name) : '', `${n(i ? t.a : t.h)} ${g[2]}'`]; }))), next); }
 }

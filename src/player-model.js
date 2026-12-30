@@ -1,12 +1,13 @@
 // Player mesh, kit painter and skeletal animation.
 import * as THREE from 'three';
 import { kitImg } from './art.js';
+import { retire } from './shaders.js';
 
 let DATA = null, ANIM = null;
 export const BONE = {};
 let PARENT = [], REST = [], NB = 0;
 
-const b64 = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
+const b64 = (s, T) => { if (Uint8Array.fromBase64) return new T(Uint8Array.fromBase64(s).buffer); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 
 export async function loadPlayerAssets(onProgress) {
   const [m, a] = await Promise.all(['data/player.json', 'data/anims.json'].map(async (u) => {
@@ -53,10 +54,9 @@ function shape(P, N, i, f, b) {
   if (y > 1.53 && Math.abs(x) < .16) { const k = step(1.53, 1.58, y), side = Math.min(1, Math.abs(x) / .045), front = step(-.01, .07, z); P[i] += sx * k * side * (f[0] * bell(y - 1.612, .030) + f[4] * bell(y - 1.672, .022) * front); if (Math.abs(x) < .05) { P[i + 2] += f[2] * bell(x, .013) * bell(y - 1.672, .017) * step(.085, .105, z) + f[5] * bell(y - 1.724, .012) * step(.06, .09, z); P[i] += sx * f[3] * bell(Math.abs(x) - .014, .009) * bell(y - 1.660, .013) * step(.085, .1, z); } P[i + 1] -= f[1] * bell(y - 1.585, .020) * front + f[6] * step(1.70, 1.60, y) * front * .6; }
   else if (y < 1.5) { const torso = Math.abs(x) < .2 && y > .9 ? 1 : 0, belly = torso ? bell(y - 1.08, .16) : 0, a = b[0] * step(.12, .3, y) * (1 - step(1.42, 1.5, y)) * (Math.abs(x) > .52 ? .3 : 1) + b[1] * belly * .5; P[i] += N[i] * a; P[i + 2] += N[i + 2] * a; }
 }
-export function playerGeometry(lod, hair, face = 0, build = 1) {
-  const key = lod + hair + face + build; if (geoCache[key]) return geoCache[key];
-  const L = DATA[lod], parts = [decode(L.body)];
-  if (L.hair[hair]) parts.push(decode(L.hair[hair]));
+/** everything but the outline is the same for all faces and builds, so it is unpacked once and shared, on the graphics card too */
+function base(lod, hair) {
+  const key = lod + hair; if (geoCache[key]) return geoCache[key]; const L = DATA[lod], parts = [L.d || (L.d = decode(L.body))]; if (L.hair[hair]) parts.push(decode(L.hair[hair]));
   const N = parts.reduce((s, q) => s + q.n, 0), T = parts.reduce((s, q) => s + q.f.length, 0);
   const P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), U = new Float32Array(N * 2), I = new Uint8Array(N * 4), W = new Float32Array(N * 4), C = new Float32Array(N * 3), F = new Uint16Array(T);
   let o = 0, fo = 0;
@@ -71,15 +71,12 @@ export function playerGeometry(lod, hair, face = 0, build = 1) {
     for (let i = 0; i < q.f.length; i++) F[fo + i] = q.f[i] + o;
     o += q.n; fo += q.f.length;
   }
-  if (face || build !== 1) for (let i = 0; i < N * 3; i += 3) shape(P, Nn, i, FACE[face], BUILD[build]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4));
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
-  g.setIndex(new THREE.BufferAttribute(F, 1));
+  return geoCache[key] = { N, P, Nn, A: { normal: new THREE.BufferAttribute(Nn, 3), uv: new THREE.BufferAttribute(U, 2), color: new THREE.BufferAttribute(C, 3), skinIndex: new THREE.BufferAttribute(I, 4), skinWeight: new THREE.BufferAttribute(W, 4) }, F: new THREE.BufferAttribute(F, 1) };
+}
+export function playerGeometry(lod, hair, face = 0, build = 1) {
+  const key = lod + hair + '/' + face + build; if (geoCache[key]) return geoCache[key];
+  const q = base(lod, hair), P = q.P.slice(); if (face || build !== 1) for (let i = 0; i < q.N * 3; i += 3) shape(P, q.Nn, i, FACE[face], BUILD[build]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); for (const k in q.A) g.setAttribute(k, q.A[k]); g.setIndex(q.F);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
   return (geoCache[key] = g);
 }
@@ -91,16 +88,21 @@ export const mixHex = mix;
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return (r * .3 + g * .59 + b * .11) / 255; };
 const rnd = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
+/** thousands of tiny strokes: on the graphics card they pile up and hold back every frame for a second, in plain memory they are done at once */
+const CPU = { willReadFrequently: true };
+/** brush work that is the same for many players: drawn once per size, then copied */
+const stock = new Map();
+function once(key, size, w, h, f) { let c = stock.get(key + size); if (!c) { const k = size / 1024; c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d', CPU); g.scale(k, k); f(g); stock.set(key + size, c); } return c; }
 /** Kit artwork (SVG) turned into pixels once per size; painting a player only copies it. */
 const ras = new Map();
 function sheet(id, size) {
   const im = kitImg(id); if (!im) return null; const key = id + size; let c = ras.get(key); if (c) { ras.delete(key); ras.set(key, c); return c; }
-  c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(im, 0, 0, size, size); ras.set(key, c); if (ras.size > 7) ras.delete(ras.keys().next().value); return c;
+  c = document.createElement('canvas'); c.width = c.height = size; const big = ras.get(id + 2048), g = c.getContext('2d', CPU); g.imageSmoothingQuality = 'high'; g.drawImage(big || im, 0, 0, size, size); /* the menu may have drawn this shirt already */ ras.set(key, c); if (ras.size > 7) ras.delete(ras.keys().next().value); return c;
 }
 
 export function paintPlayer(o, size = 1024) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const c = cv.getContext('2d'); c.scale(size / 1024, size / 1024);
+  const c = cv.getContext('2d', CPU); c.scale(size / 1024, size / 1024);
   const k = o.kit, R = rnd(o.seed || 1), skin = o.skin, deep = mix(skin, '#3a0f08', .28), lite = mix(skin, '#fff0dc', .16);
   const inkOn = (h) => lum(h) > .55 ? '#15181c' : '#ffffff';
   // shirt, shorts and socks: SVG artwork, or flat colour for the officials
@@ -108,7 +110,7 @@ export function paintPlayer(o, size = 1024) {
   for (const back of [false, true]) { // soft fabric shading over the print
     const x0 = back ? 512 : 0, g = c.createLinearGradient(x0 + 120, 0, x0 + 392, 0); g.addColorStop(0, 'rgba(0,0,0,.20)'); g.addColorStop(.2, 'rgba(0,0,0,0)'); g.addColorStop(.8, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.20)');
     c.fillStyle = g; c.fillRect(x0 + 120, 90, 272, 294);
-    for (let i = 0; i < 26; i++) { const yy = 180 + R() * 190, xx = x0 + 130 + R() * 230, w = 30 + R() * 70, dir = R() < .5 ? 1 : -1; const ye = yy + dir * (4 + R() * 18), th = 5 + R() * 9; for (const q of [1, .55]) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.032)' : 'rgba(255,255,255,.028)'; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 - th * q, xx + w, ye); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 + th * q, xx, yy); c.fill(); } }
+    const fold = (R() * 3 | 0) + (back ? 3 : 0); c.drawImage(once('fold' + fold, size, 512, 420, (c) => { const R = rnd(77 + fold), x0 = 0; for (let i = 0; i < 26; i++) { const yy = 180 + R() * 190, xx = x0 + 130 + R() * 230, w = 30 + R() * 70, dir = R() < .5 ? 1 : -1; const ye = yy + dir * (4 + R() * 18), th = 5 + R() * 9; for (const q of [1, .55]) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.032)' : 'rgba(255,255,255,.028)'; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 - th * q, xx + w, ye); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 + th * q, xx, yy); c.fill(); } } }), x0, 0, 512, 420);
   }
   const nc = k.num || inkOn(k.a), out = lum(nc) > .5 ? 'rgba(0,0,0,.38)' : 'rgba(255,255,255,.55)';
   c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
@@ -128,13 +130,13 @@ export function paintPlayer(o, size = 1024) {
   c.fillStyle = o.boots || '#f4f4f2'; c.fillRect(0, 864, 262, 160);
   c.fillStyle = inkOn(o.boots || '#f4f4f2'); c.globalAlpha = .85; c.beginPath(); c.moveTo(66, 948); c.quadraticCurveTo(120, 930, 146, 912); c.quadraticCurveTo(120, 944, 62, 956); c.fill(); c.globalAlpha = 1;
   c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 966, 262, 60); c.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 5; i++) c.fillRect(128 + i * 9, 908 + i * 5, 5, 12);
-  paintHead(c, o, skin, deep, lite, R);
+  paintHead(c, o, skin, deep, lite, R, size);
   // eyes
   for (const [cx] of [[300]]) { c.fillStyle = '#efe9e2'; c.fillRect(256, 776, 90, 90); c.fillStyle = o.eye || '#4a2f1c'; c.beginPath(); c.arc(cx, 820, 12, 0, 7); c.fill(); c.fillStyle = '#0a0706'; c.beginPath(); c.arc(cx, 820, 5.6, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + 4, 815, 2.4, 0, 7); c.fill(); c.fillStyle = 'rgba(30,10,5,.35)'; c.fillRect(256, 776, 90, 30); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; return t;
 }
 const HX = (az) => 520 + (az + Math.PI) / (2 * Math.PI) * 490, HY = (y) => 390 + (1.832 - y) * 900;
-function paintHead(c, o, skin, deep, lite, R) {
+function paintHead(c, o, skin, deep, lite, R, size) {
   c.fillStyle = skin; c.fillRect(512, 384, 512, 312);
   const blob = (az, y, rx, ry, col) => { const X = HX(az), Y = HY(y); c.save(); c.translate(X, Y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
   blob(0, 1.62, 90, 40, 'rgba(60,20,10,.10)');
@@ -145,7 +147,7 @@ function paintHead(c, o, skin, deep, lite, R) {
   const pts = [[0, 1.783], [.35, 1.782], [.75, 1.768], [1, 1.752], [1.25, 1.728], [1.5, 1.7], [1.72, 1.735], [1.95, 1.712], [2.3, 1.665], [3.14, 1.638]];
   const cap = (dy) => { c.beginPath(); c.moveTo(508, 384); c.lineTo(508, HY(1.638 + dy)); for (let i = pts.length - 1; i >= 0; i--) c.lineTo(HX(-pts[i][0]), HY(pts[i][1] + dy)); for (const p of pts) c.lineTo(HX(p[0]), HY(p[1] + dy)); c.lineTo(1028, HY(1.638 + dy)); c.lineTo(1028, 384); c.closePath(); };
   if (hz !== 'bald') for (let i = 0; i < 6; i++) { c.globalAlpha = hz === 'buzz' ? .30 : .24; c.fillStyle = hc; cap(.001 + i * .0016 - .002); c.fill(); } c.globalAlpha = 1;
-  if (hz === 'buzz') { c.save(); cap(.002); c.clip(); for (let i = 0; i < 2600; i++) { c.fillStyle = i % 3 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.05)'; c.fillRect(512 + R() * 512, 384 + R() * 240, 1.6, 1.6); } c.restore(); }
+  if (hz === 'buzz') { c.save(); cap(.002); c.clip(); c.drawImage(once('buzz', size, 512, 240, (c) => { const R = rnd(5); for (let i = 0; i < 2600; i++) { c.fillStyle = i % 3 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.05)'; c.fillRect(R() * 512, R() * 240, 1.6, 1.6); } }), 512, 384, 512, 240); c.restore(); }
   // brows
   c.lineCap = 'round';
   for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const t = i / 25, az = s * (.15 + t * .46), y = 1.7255 + Math.sin(t * 2.3) * .0052 - t * .002; c.strokeStyle = mix(hc, '#1a0f0a', .4); c.globalAlpha = .75; c.lineWidth = 2.4 * (1 - t * .55); c.beginPath(); c.moveTo(HX(az), HY(y) + 2.6 * (1 - t * .5)); c.lineTo(HX(az + s * .035), HY(y) - 2.4 * (1 - t * .6)); c.stroke(); } c.globalAlpha = 1;
@@ -156,15 +158,15 @@ function paintHead(c, o, skin, deep, lite, R) {
   c.strokeStyle = mix(deep, '#200805', .55); c.lineWidth = 1.6; c.beginPath(); c.moveTo(HX(-.28), HY(1.6325)); c.quadraticCurveTo(HX(0), HY(1.6305), HX(.28), HY(1.6325)); c.stroke();
   // beard
   if (o.beard) {
-    c.save(); const inB = (az, y) => { const a = Math.abs(az), up = a < .32 ? 1.649 : 1.628 + Math.min(1, (a - .32) / .9) * .062; return y < up && !(a < .29 && y > 1.6195 && y < 1.6435); };
-    for (const [k, al] of [[2, .16], [1, .16], [0, .14]]) { c.globalAlpha = o.beard * al * 1.6; c.fillStyle = mix(hc, skin, .25); for (let az = -1.4; az < 1.4; az += .02) for (let y = 1.565 + k * .004; y < 1.70; y += .002) if (inB(az, y + k * .002)) c.fillRect(HX(az), HY(y), 2, 2.4); }
-    c.globalAlpha = o.beard * .34; c.fillStyle = mix(hc, '#0c0705', .25);
-    for (let i = 0; i < 9000; i++) { const az = (R() - .5) * 2.9, a = Math.abs(az), y = 1.56 + R() * .11; const up = a < .32 ? 1.649 : 1.628 + Math.min(1, (a - .32) / .9) * .062; const lipHole = a < .29 && y > 1.6195 && y < 1.6435; if (y < up && !lipHole && !(a < .32 && y > 1.6435 && y < 1.6445)) c.fillRect(HX(az), HY(y), .9, 2.1); }
-    c.restore();
+    const X = 640, Y = 480, W = 256, H = 180, inB = (az, y) => { const a = Math.abs(az), up = a < .32 ? 1.649 : 1.628 + Math.min(1, (a - .32) / .9) * .062; return y < up && !(a < .29 && y > 1.6195 && y < 1.6435); };
+    // two layers, a soft shadow and the stubble, each tinted with this player's own hair colour
+    const soft = once('beard', size, W, H, (c) => { c.translate(-X, -Y); for (const [k, al] of [[2, .16], [1, .16], [0, .14]]) { c.globalAlpha = al * 1.6; for (let az = -1.4; az < 1.4; az += .02) for (let y = 1.565 + k * .004; y < 1.70; y += .002) if (inB(az, y + k * .002)) c.fillRect(HX(az), HY(y), 2, 2.4); } }), fine = once('stubble', size, W, H, (c) => { const R = rnd(9); c.translate(-X, -Y); c.globalAlpha = .34; for (let i = 0; i < 9000; i++) { const az = (R() - .5) * 2.9, y = 1.56 + R() * .11; if (inB(az, y)) c.fillRect(HX(az), HY(y), .9, 2.1); } });
+    c.globalAlpha = Math.min(1, o.beard); for (const [m, col] of [[soft, mix(hc, skin, .25)], [fine, mix(hc, '#0c0705', .25)]]) { const t = once('tint', size, W, H, () => {}), g = t.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, t.width, t.height); g.restore(); c.drawImage(t, X, Y, W, H); }
+    c.globalAlpha = 1;
   }
   // hair
   c.fillStyle = hc; c.fillRect(512, 696, 512, 328);
-  for (let i = 0; i < 900; i++) { const x = 512 + R() * 512, y = 696 + R() * 280, l = 14 + R() * 40; c.strokeStyle = i % 3 ? `rgba(0,0,0,${.10 + R() * .22})` : `rgba(255,225,190,${.03 + R() * .10})`; c.lineWidth = 1 + R() * 1.6; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (R() - .5) * 8, y + l / 2, x + (R() - .5) * 14, y + l); c.stroke(); }
+  const lock = R() * 3 | 0; c.drawImage(once('hair' + lock, size, 512, 328, (c) => { const R = rnd(31 + lock); for (let i = 0; i < 900; i++) { const x = R() * 512, y = R() * 280, l = 14 + R() * 40; c.strokeStyle = i % 3 ? `rgba(0,0,0,${.10 + R() * .22})` : `rgba(255,225,190,${.03 + R() * .10})`; c.lineWidth = 1 + R() * 1.6; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (R() - .5) * 8, y + l / 2, x + (R() - .5) * 14, y + l); c.stroke(); } }), 512, 696, 512, 328);
 }
 
 // ---------------------------------------------------------------- rig
@@ -235,7 +237,7 @@ export class Rig {
   write(buf, o) { const r = this.root; buf[o++] = r.position.x; buf[o++] = r.position.y; buf[o++] = r.position.z; buf[o++] = r.rotation.y; buf[o++] = r.rotation.z; const h = this.bones[0].position; buf[o++] = h.x; buf[o++] = h.y; buf[o++] = h.z; for (const b of this.bones) { const q = b.quaternion; buf[o++] = q.x; buf[o++] = q.y; buf[o++] = q.z; buf[o++] = q.w; } }
   read(b0, a, b1, b, t) { const L = (i) => b0[a + i] + (b1[b + i] - b0[a + i]) * t, r = this.root; let dy = b1[b + 3] - b0[a + 3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.position.set(L(0), L(1), L(2)); r.rotation.set(0, b0[a + 3] + dy * t, L(4)); this.bones[0].position.set(L(5), L(6), L(7)); for (let i = 0; i < NB; i++) { const p = a + 8 + i * 4, q = b + 8 + i * 4; _q.set(b0[p], b0[p + 1], b0[p + 2], b0[p + 3]); _q2.set(b1[q], b1[q + 1], b1[q + 2], b1[q + 3]); this.bones[i].quaternion.copy(_q).slerp(_q2, t); } }
   static get stride() { return 8 + NB * 4; }
-  dispose() { this.mat.map && this.mat.map.dispose(); this.mat.dispose(); this.skeleton.dispose(); }
+  dispose() { this.mat.map && this.mat.map.dispose(); retire(this.mat); this.skeleton.dispose(); }
 }
 /** clips that can be played on the run -> moment of contact in seconds (0: just a cushioned touch) */
 const STRIDE = { shoot: .4, pass: .3, lob: .4, trap: 0, chest: 0 };

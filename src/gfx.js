@@ -50,6 +50,8 @@ export class Post {
     this.main = new THREE.WebGLRenderTarget(v.x, v.y, { type: THREE.HalfFloatType, samples: n }); this.L = [4, 8, 16, 32].map((k) => new THREE.WebGLRenderTarget(Math.max(1, v.x / k | 0), Math.max(1, v.y / k | 0), O));
   }
   free() { if (this.main) { this.main.dispose(); this.L.forEach((t) => t.dispose()); this.main = null; this.w = 0; } }
+  /** ask the graphics card for every shader of a scene ahead of time; resolves when they are ready */
+  ready(scene, cam, q) { const r = this.r; if (this.ok && (q.glow || q.film || q.aa !== this.ctxAA)) { this.size(q.aa); r.setRenderTarget(this.main); } const p = r.compileAsync(scene, cam); r.setRenderTarget(null); return p; }
   blit(m, to, clear = true) { const r = this.r; this.q.material = m; r.setRenderTarget(to); r.autoClear = clear; r.render(this.sc, this.cam); }
   /** q: the numbers above; amount: how strongly lamps bleed at this time of day */
   render(scene, cam, q, amount) {

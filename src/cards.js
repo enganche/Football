@@ -1,11 +1,13 @@
 // Card mode "Đội Hình 90": card pool, chemistry, packs, market, challenges. Pure rules, no DOM.
 // Coins are earned by playing only. There is nothing to buy with real money.
-import { TEAMS, FORMS, STATS, ALT, OWN, ovr, attrs, look, origin, rng, teamById } from './teams.js';
+import { CORE as TEAMS, FORMS, STATS, ALT, OWN, ovr, attrs, look, origin, rng, teamById } from './teams.js';
 import { adapt } from './season.js';
 const R = Math.random, cl = (v, a, b) => v < a ? a : v > b ? b : v, pick = (L, r = R) => L[Math.floor(r() * L.length)];
+import { FLAGS } from './flags.js';
 // countries: name and flag. h, v: three stripes; x: cross; d: disc; the rest is drawn by hand. 0 to 7 have a national side, 8 to 11 only clubs
 export const NATIONS = [['Anh', 'x', '#ffffff', '#ce1124'], ['Brasil', '', '#009b3a', '<path fill="#fedf00" d="M15 2.500 27 10 15 17.500 3 10z"/><circle cx="15" cy="10" r="4" fill="#002776"/>'], ['Bờ Biển Ngà', 'v', '#f77f00', '#ffffff', '#009e60'], ['Nhật Bản', 'd', '#ffffff', '#bc002d'], ['Pháp', 'v', '#0055a4', '#ffffff', '#ef4135'], ['Argentina', 'h', '#74acdf', '#ffffff', '#74acdf', '<circle cx="15" cy="10" r="2" fill="#f6b40e"/>'], ['Bồ Đào Nha', '', '#da291c', '<path fill="#046a38" d="M0 0h12v20H0z"/><circle cx="12" cy="10" r="3.600" fill="#ffe900"/><circle cx="12" cy="10" r="1.900" fill="#da291c"/>'], ['Việt Nam', '', '#da251d', '<path fill="#ffff00" d="M15 4l1.350 4.150h4.360l-3.530 2.560 1.350 4.150L15 12.300l-3.530 2.560 1.350-4.150-3.530-2.560h4.360z"/>'],
-  ['Đức', 'h', '#1a1a1a', '#dd0000', '#ffce00'], ['Tây Ban Nha', '', '#c60b1e', '<path fill="#ffc400" d="M0 5h30v10H0z"/>'], ['Ý', 'v', '#009246', '#ffffff', '#ce2b37'], ['Thái Lan', '', '#ffffff', '<path fill="#a51931" d="M0 0h30v3.300H0zM0 16.700h30V20H0z"/><path fill="#2d2a4a" d="M0 6.700h30v6.600H0z"/>']];
+  ['Đức', 'h', '#1a1a1a', '#dd0000', '#ffce00'], ['Tây Ban Nha', '', '#c60b1e', '<path fill="#ffc400" d="M0 5h30v10H0z"/>'], ['Ý', 'v', '#009246', '#ffffff', '#ce2b37'], ['Thái Lan', '', '#ffffff', '<path fill="#a51931" d="M0 0h30v3.300H0zM0 16.700h30V20H0z"/><path fill="#2d2a4a" d="M0 6.700h30v6.600H0z"/>'],
+  ...FLAGS];
 export function flag(n) { const [, k, a, b, c, e = ''] = NATIONS[n], all = `<path fill="${a}" d="M0 0h30v20H0z"/>`; return `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${k === 'h' ? `${all}<path fill="${b}" d="M0 6.670h30v6.670H0z"/><path fill="${c}" d="M0 13.330h30V20H0z"/>${e}` : k === 'v' ? `${all}<path fill="${b}" d="M10 0h10v20H10z"/><path fill="${c}" d="M20 0h10v20H20z"/>` : k === 'd' ? `${all}<circle cx="15" cy="10" r="6" fill="${b}"/>` : k === 'x' ? `${all}<path fill="${b}" d="M13 0h4v8h13v4H17v8h-4v-8H0V8h13z"/>` : all + b}</svg>`; }
 export const TIER = { b: 'Đồng', s: 'Bạc', g: 'Vàng', f: 'Phong độ', i: 'Huyền thoại' };
 

@@ -1,5 +1,5 @@
 // Short modes built from the same match: daily challenge, scenarios, the shootout ladder. Pure data.
-import { TEAMS, rng, ovr } from './teams.js';
+import { CORE as TEAMS, rng, ovr } from './teams.js';
 /** goal: win, draw (at least) or hold (concede nothing more). start: see Match.scenario */
 export const SCEN = [
   { id: 'late', name: 'Lội ngược dòng', text: 'Phút 80, bị dẫn 0 : 1. Phải thắng.', goal: 'win', start: { half: 2, min: 80, score: [0, 1], team: 0, stam: .7 }, minutes: 8 },
