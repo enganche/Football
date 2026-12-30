@@ -1,9 +1,10 @@
 // Whole screen: entered on the first tap or key after loading, because browsers refuse it without one.
+import { device } from './install.js';
 const d = document, el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, out = d.exitFullscreen || d.webkitExitFullscreen;
 const flag = d.fullscreenEnabled ?? d.webkitFullscreenEnabled;
 export const full = {
   /** false where the browser has no such mode for pages (iPhone) or the frame around the page refuses it */
-  can: !!req && flag !== false, armed: true, fails: 0, onchange: null,
+  can: !!req && flag !== false && !device.home, armed: true, fails: 0, onchange: null,
   on: () => !!(d.fullscreenElement || d.webkitFullscreenElement),
   async enter() {
     if (!this.can || this.on()) return this.on();

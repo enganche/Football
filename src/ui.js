@@ -140,8 +140,8 @@ export class UI {
   /** every frame: the prompt walks with the man, on the side away from the ball, and stays on the screen */
   follow(m, dt) {
     const e = $('#tag'), v = this.a.view, q = this.man && v && v.spot(this.man); if (!q) { if (this.tv !== 0) { this.tv = 0; e.style.visibility = 'hidden'; } return; }
-    const key = innerWidth + 'x' + innerHeight + $('#stage').className; if (this.hk !== key) { this.hk = key; const h = $('#hud'); this.hb = [h.offsetLeft, h.offsetTop, h.parentElement.clientWidth, h.parentElement.clientHeight, h.clientWidth]; this.tw = e.offsetWidth; }
-    const [ox, oy, W, H, w] = this.hb, x = q[0] * W - ox, tall = Math.max(26, (q[2] - q[1]) * H), gap = Math.max(15, tall * .36), y = q[1] * H - oy + tall * .42, bx = v.onScreen(m.ball.x, m.ball.y, m.ball.z)[0] * W - ox;
+    const key = innerWidth + 'x' + innerHeight + $('#stage').className; if (this.hk !== key) { this.hk = key; const h = $('#hud'); this.hb = [h.offsetLeft, h.offsetTop, h.parentElement.clientWidth, h.parentElement.clientHeight, h.clientWidth, +$('#stage').style.getPropertyValue('--z') || 1]; this.tw = e.offsetWidth; }
+    const [ox, oy, W, H, w, z] = this.hb, x = (q[0] * W - ox) / z, tall = Math.max(26, (q[2] - q[1]) * H / z), gap = Math.max(15, tall * .36), y = (q[1] * H - oy) / z + tall * .42, bx = (v.onScreen(m.ball.x, m.ball.y, m.ball.z)[0] * W - ox) / z;
     if (this.tm !== this.man) { this.tm = this.man; this.left = bx > x; this.turn = 0; } const want = Math.abs(bx - x) < 6 ? this.left : bx > x; this.turn = want === this.left ? 0 : (this.turn || 0) + dt; if (this.turn > .4) { this.left = want; this.turn = 0; }
     const L = x - gap - this.tw < 6 ? false : x + gap + this.tw > w - 6 ? true : this.left; if (L !== this.tl) { this.tl = L; e.classList.toggle('l', L); } e.style.transform = `translate(${(L ? x - gap - this.tw : x + gap).toFixed(1)}px,${y.toFixed(1)}px) translateY(-50%)`; if (this.tv !== 1) { this.tv = 1; e.style.visibility = ''; }
   }

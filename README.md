@@ -39,6 +39,8 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/view.js` và các file dựng hình | Three.js |
 | `src/ui.js`, `src/screens.js`, `src/main.js` | Giao diện và luồng game |
 | `src/platform.js`, `server/game-server.js` | Phòng online và bảng chung |
+| `src/install.js` | Nhận ra iPhone, iPad và hướng dẫn đưa game ra màn hình chính |
+| `public/icons/` | Logo và icon, tự vẽ. Bản vẽ gốc ở `tools/icons.mjs`: chạy `node tools/icons.mjs` để ghi lại các file SVG, rồi xuất lại PNG và `favicon.ico` từ đó |
 | `tools/` | Mô phỏng và đo. `tools/legacy/` là engine của bản gốc, giữ lại để so sánh |
 
 ## Phím

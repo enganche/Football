@@ -1,5 +1,5 @@
 // npm test : quick checks that need no browser. Matches run headless, the server runs in a temporary folder.
-import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { createServer } from 'vite'; import WebSocket from 'ws';
 import { Match, LEVELS } from '../src/match.js'; import { TEAMS } from '../src/teams.js'; import { STYLES, styleIndex, setTac } from '../src/tactics.js'; import { Bot } from './bot.mjs'; import { tips, RESTART } from '../src/hints.js'; import { padIcon, padKind } from '../src/pads.js'; import { gameServer } from '../server/game-server.js'; import { Lobby, Caster, NetMatch, RemotePad } from '../src/net.js';
 let bad = 0; const test = async (name, f) => { const t = Date.now(); try { await f(); console.log(`ok    ${name}  ${((Date.now() - t) / 1000).toFixed(1)}s`); } catch (e) { bad++; console.log(`LỖI   ${name}\n${e.stack}`); } };
@@ -85,5 +85,12 @@ await test('máy chủ: bảng điểm, phòng chơi và một trận online tr�
     const far = new RemotePad(1); far.feed({ r: 1, h: 0, e: [[1, 'r', 3, .5, -1, 6]] }); far.sample(hm, hm.teams[1], 1 / 60); assert(far.state.release && far.state.finesse && far.state.mod && !far.state.oneTwo, 'modifiers travel with the release');
     H.set({ s: C.packet() }); await nap(60); gm.apply(host().s); assert.equal(hm.phase, 'full'); assert.equal(gm.phase, 'full'); assert.deepEqual(gm.teams.map((T) => T.score), hm.teams.map((T) => T.score)); assert(moved > 40, 'the guest never moved his man'); assert(n > 20 && off / n < .1, `ball differs in ${off} of ${n} looks`); assert(hm.duel && hm.even === 0); G.leave(); await nap(30); assert.equal(H.players().length, 1); H.leave();
   } finally { await S.close(); rmSync(root, { recursive: true, force: true }); }
+});
+await test('icon trang, icon màn hình chính và hướng dẫn iOS', async () => {
+  const root = new URL('../', import.meta.url), file = (p) => readFileSync(new URL(p, root)), html = file('index.html').toString(), man = JSON.parse(file('public/manifest.webmanifest')), size = (b) => { assert.equal(b.readUInt32BE(12), 0x49484452, 'not a PNG'); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
+  for (const i of man.icons) assert.equal(size(file('public/' + i.src)), i.sizes, i.src); assert.equal(size(file('public/icons/apple-touch-icon.png')), '180x180'); for (const k of ['any', 'maskable']) assert(man.icons.some((i) => i.purpose === k && i.sizes === '512x512'), k);
+  for (const [, u] of html.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)" href="\/([^"]+)"/g)) assert(file('public/' + u).length > 100, u); assert(/apple-touch-icon/.test(html) && /apple-mobile-web-app-capable/.test(html) && /rel="manifest"/.test(html));
+  const { FILES } = await import('./icons.mjs'); for (const k in FILES) assert.equal(file('public/icons/' + k).toString().replace(/\r/g, ''), FILES[k], k + ' is older than tools/icons.mjs');
+  const { steps } = await import('../src/install.js'); for (const d of [{ ios: true }, { ios: true, ipad: true }, { ios: true, chrome: true }, { ios: true, inapp: true }]) assert.equal(steps(d).length, 3);
 });
 console.log(bad ? `${bad} mục lỗi` : 'Tất cả đều đạt'); process.exit(bad ? 1 : 0);
