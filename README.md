@@ -33,6 +33,7 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/match.js` | Luật, bóng, kỹ thuật cá nhân, quyết định của người có bóng |
 | `src/brain.js` | Di chuyển của 22 cầu thủ: kèm người, áp sát, chạy chỗ |
 | `src/tactics.js` | Sáu lối chơi, chuyển trạng thái, hàng thủ, thời điểm áp sát, huấn luyện viên máy |
+| `src/roles.js` | Vai trò và sở thích của từng cầu thủ theo vị trí, chỉ số, chân thuận |
 | `src/assist.js` | Trợ giúp ngầm cho người chơi và cân bằng trận đấu |
 | `src/craft.js` | Thể lực hai tầng, động tác rê bóng, sút giả, luật lợi thế |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
@@ -85,12 +86,16 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Lợi thế:** bị phạm lỗi mà đội vẫn còn bóng thì trọng tài cho đá tiếp tối đa 2,6 giây. Mất bóng thì thổi lại, thẻ rút ở lần bóng chết kế tiếp.
 - **Đánh biên và phạt góc:** cầu thủ cánh bám biên khi còn đường, tạt khi trong vòng cấm có người. Thủ môn chỉ ra bắt bóng bổng trong khoảng 6 đến 7 mét trước khung thành, xa hơn thì hai bên tranh chấp bằng đầu.
 - **Chọn áo:** đội khách đổi áo khi hai áo nhìn giống nhau từ xa (`pickKits` trong `src/view.js`).
+- **Mất bóng:** một người áp sát, một người bọc lót, còn lại giữ khối. Khi người chơi đã tự theo bóng thì không đồng đội nào lao lên cùng. Tiền đạo cắm và cầu thủ cánh ở xa bóng đứng cao, giãn rộng để chờ phản công (`outlets` trong `src/tactics.js`).
+- **Có bóng:** luôn có hai người mở góc phía trên, một người đi song song, một người lùi làm chỗ chuyền về, và người băng sau lưng hàng thủ. Một tiền vệ cùng hai trung vệ ở lại phía sau (`planAttack` và `runs` trong `src/brain.js`).
+- **Vai trò cá nhân:** trên nền luật chung, mỗi cầu thủ của cả hai đội có một kiểu chơi riêng, suy ra từ vị trí, chỉ số nổi bật so với các chỉ số còn lại của chính cầu thủ đó, chân thuận và kỹ năng (`src/roles.js`). Có 27 kiểu, ví dụ cánh bám biên và cánh bó trong, sát thủ vòng cấm và số 9 ảo. Kiểu chơi đổi chỗ đứng, cách chạy chỗ, việc chọn rê, chuyền, tạt hay sút, cách áp sát và tranh bóng. Màn hình Chiến thuật ghi vai trò của từng người và ba đối thủ cần chú ý.
 - **Vùng áp sát:** máy chỉ lao lên tranh khi bóng qua một vạch tùy lối chơi (`huntFrom` trong `src/tactics.js`), xa hơn thì giữ khối và che đường chuyền.
 
 ## Chỉnh độ khó và lối chơi
 
-- Độ khó của máy: `LEVELS` trong `src/match.js`.
+- Độ khó của máy: `LEVELS` trong `src/match.js`. Đồng đội của người chơi dùng `MATES`, không yếu đi khi chọn mức dễ.
 - Lối chơi: `STYLES` trong `src/tactics.js`.
+- Vai trò cầu thủ: `ROLES` trong `src/roles.js`. `w` là chỉ số tạo nên vai trò, `m` là sở thích từ -1 đến 1.
 - Mức trợ giúp theo độ khó: `HELP` và `EVEN` trong `src/assist.js`. Người chơi tắt được cả hai trong Cài đặt.
 
 Sau khi chỉnh, chạy `node tools/bench.mjs new 60` để so với bản gốc (khoảng 3 phút).

@@ -86,7 +86,7 @@ export const ALT = { LB: ['LM'], RB: ['RM'], CB: ['CDM'], CDM: ['CM', 'CB'], CM:
 /** Face, hair, boots and build. */
 export function look(R, pos) {
   const sk = Math.min(6, Math.floor(Math.pow(R(), .9) * 7)), dark = sk > 3, D = KIND[pos];
-  return { foot: R() < .24 || pos[0] === 'L' ? 'L' : 'R', skin: SK[sk], hairStyle: dark ? ['buzz', 'curly', 'afro', 'crop', 'bald', 'curly', 'buzz'][Math.floor(R() * 7)] : HAIRS[Math.floor(R() * 10)], hairColor: dark ? HC[Math.floor(R() * 2)] : HC[Math.floor(R() * 7)], beard: R() < .45 ? .25 + R() * .7 : 0, boots: BOOT[Math.floor(R() * 8)], scale: (pos === 'GK' || pos === 'CB' ? 1.03 : D === 'w' || D === 'f' ? .975 : 1) + (R() - .5) * .05, longSleeve: pos === 'GK' || R() < .16 };
+  const f = R(), left = pos === 'LB' ? .9 : pos === 'LM' ? .65 : pos === 'LW' ? .45 : pos === 'RW' ? .4 : pos === 'RM' ? .3 : pos === 'RB' ? .06 : .22; return { foot: f < left ? 'L' : 'R', skin: SK[sk], hairStyle: dark ? ['buzz', 'curly', 'afro', 'crop', 'bald', 'curly', 'buzz'][Math.floor(R() * 7)] : HAIRS[Math.floor(R() * 10)], hairColor: dark ? HC[Math.floor(R() * 2)] : HC[Math.floor(R() * 7)], beard: R() < .45 ? .25 + R() * .7 : 0, boots: BOOT[Math.floor(R() * 8)], scale: (pos === 'GK' || pos === 'CB' ? 1.03 : D === 'w' || D === 'f' ? .975 : 1) + (R() - .5) * .05, longSleeve: pos === 'GK' || R() < .16 };
 }
 /** six faces and three builds, fixed by the seed unless chosen */
 export const faceOf = (p) => p.face ?? Math.abs((p.seed || 1) * 13 + 5) % 6, buildOf = (p) => p.build ?? (/GK|CB/.test(p.pos) ? [1, 2, 2, 1][(p.seed || 0) % 4] : [0, 1, 1, 0, 2][(p.seed || 0) % 5]);
