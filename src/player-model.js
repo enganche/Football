@@ -174,12 +174,13 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.
 function nl(Q, d, S, a, b, t) { // blended sample of one bone
   let x = S[a], y = S[a + 1], z = S[a + 2], w = S[a + 3], X = S[b], Y = S[b + 1], Z = S[b + 2], W = S[b + 3];
   if (x * X + y * Y + z * Z + w * W < 0) { X = -X; Y = -Y; Z = -Z; W = -W; }
-  x += (X - x) * t; y += (Y - y) * t; z += (Z - z) * t; w += (W - w) * t; const l = 1 / Math.hypot(x, y, z, w);
+  x += (X - x) * t; y += (Y - y) * t; z += (Z - z) * t; w += (W - w) * t; const l = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
   Q[d] = x * l; Q[d + 1] = y * l; Q[d + 2] = z * l; Q[d + 3] = w * l;
 }
+const GAIT = ['walk', 'jog', 'run', 'sprint'], PACE = [1.4, 3.2, 5.2, 7.6];
 export class Rig {
   constructor(opts) {
-    this.root = new THREE.Group(); this.bones = [];
+    this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.bones = [];
     for (let i = 0; i < NB; i++) { const b = new THREE.Bone(); b.name = DATA.bones[i]; const p = PARENT[i]; b.position.set(...REST[i]); if (p >= 0) { b.position.x -= REST[p][0]; b.position.y -= REST[p][1]; b.position.z -= REST[p][2]; this.bones[p].add(b); } else this.root.add(b); this.bones.push(b); }
     this.root.updateMatrixWorld(true); this.skeleton = new THREE.Skeleton(this.bones);
     this.mat = new THREE.MeshStandardMaterial({ map: opts.map, vertexColors: true, roughness: .78, metalness: 0, side: THREE.DoubleSide });
@@ -206,9 +207,9 @@ export class Rig {
     if (Math.abs(rel) > 2.0) { rel = rel > 0 ? rel - Math.PI : rel + Math.PI; back = -1; }
     rel = Math.max(-1.25, Math.min(1.25, rel)); this.legYaw += (rel * Math.min(1, v) - this.legYaw) * Math.min(1, dt * 12);
     // locomotion: two neighbouring gaits share one phase
-    const G = [['walk', 1.4], ['jog', 3.2], ['run', 5.2], ['sprint', 7.6]];
-    let i = 0; while (i < 2 && v > G[i + 1][1]) i++; const u = Math.max(0, Math.min(1, (v - G[i][1]) / (G[i + 1][1] - G[i][1])));
-    const c0 = A[G[i][0]], c1 = A[G[i + 1][0]], stride = c0.speed * c0.dur * (1 - u) + c1.speed * c1.dur * u;
+    const G = PACE;
+    let i = 0; while (i < 2 && v > G[i + 1]) i++; const u = Math.max(0, Math.min(1, (v - G[i]) / (G[i + 1] - G[i])));
+    const c0 = A[GAIT[i]], c1 = A[GAIT[i + 1]], stride = c0.speed * c0.dur * (1 - u) + c1.speed * c1.dur * u;
     const base = v < 1.4 ? Math.max(.55, v / 1.4) * (1 / c0.dur) * .95 : v / stride * (1 + Math.max(0, v - 5) * .03); this.phase = (this.phase + back * dt * base + 1) % 1;
     this.sample(c0, this.phase * c0.dur, this.P, this.H); this.sample(c1, this.phase * c1.dur, this.T, this.TH); this.mixIn(this.T, this.TH, u);
     const still = m.stance || 'idle'; this.idleT += dt; const iw = 1 - Math.min(1, Math.max(0, (v - .15) / (still === 'idle' ? .9 : 1.6)));
@@ -233,10 +234,10 @@ export class Rig {
     if (m.look !== undefined) { const L = Math.max(-1.0, Math.min(1.0, m.look)) * (1 - aw * .8); this.headYaw += (L - this.headYaw) * Math.min(1, dt * 7); _q.setFromAxisAngle(_v.set(0, 1, 0), this.headYaw * .5); B[3].quaternion.premultiply(_q); B[4].quaternion.premultiply(_q); }
     const r = REST[0]; B[0].position.set(r[0] + this.H[0] * (1 - 0), r[1] + this.H[1], r[2] + this.H[2] * (still[1] === '_' ? 1 : aw));
   }
-  /** copy bone pose for replays: root(4) + hips(3) + quats */
-  write(buf, o) { const r = this.root; buf[o++] = r.position.x; buf[o++] = r.position.y; buf[o++] = r.position.z; buf[o++] = r.rotation.y; buf[o++] = r.rotation.z; const h = this.bones[0].position; buf[o++] = h.x; buf[o++] = h.y; buf[o++] = h.z; for (const b of this.bones) { const q = b.quaternion; buf[o++] = q.x; buf[o++] = q.y; buf[o++] = q.z; buf[o++] = q.w; } }
-  read(b0, a, b1, b, t) { const L = (i) => b0[a + i] + (b1[b + i] - b0[a + i]) * t, r = this.root; let dy = b1[b + 3] - b0[a + 3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.position.set(L(0), L(1), L(2)); r.rotation.set(0, b0[a + 3] + dy * t, L(4)); this.bones[0].position.set(L(5), L(6), L(7)); for (let i = 0; i < NB; i++) { const p = a + 8 + i * 4, q = b + 8 + i * 4; _q.set(b0[p], b0[p + 1], b0[p + 2], b0[p + 3]); _q2.set(b1[q], b1[q + 1], b1[q + 2], b1[q + 3]); this.bones[i].quaternion.copy(_q).slerp(_q2, t); } }
-  static get stride() { return 8 + NB * 4; }
+  /** copy bone pose for replays: root(6) + hips(3) + quats */
+  write(buf, o) { const r = this.root; buf[o++] = r.position.x; buf[o++] = r.position.y; buf[o++] = r.position.z; buf[o++] = r.rotation.y; buf[o++] = r.rotation.z; buf[o++] = r.rotation.x; const h = this.bones[0].position; buf[o++] = h.x; buf[o++] = h.y; buf[o++] = h.z; for (const b of this.bones) { const q = b.quaternion; buf[o++] = q.x; buf[o++] = q.y; buf[o++] = q.z; buf[o++] = q.w; } }
+  read(b0, a, b1, b, t) { const L = (i) => b0[a + i] + (b1[b + i] - b0[a + i]) * t, r = this.root; let dy = b1[b + 3] - b0[a + 3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.position.set(L(0), L(1), L(2)); r.rotation.set(L(5), b0[a + 3] + dy * t, L(4)); this.bones[0].position.set(L(6), L(7), L(8)); for (let i = 0; i < NB; i++) { const p = a + 9 + i * 4, q = b + 9 + i * 4; _q.set(b0[p], b0[p + 1], b0[p + 2], b0[p + 3]); _q2.set(b1[q], b1[q + 1], b1[q + 2], b1[q + 3]); this.bones[i].quaternion.copy(_q).slerp(_q2, t); } }
+  static get stride() { return 9 + NB * 4; }
   dispose() { this.mat.map && this.mat.map.dispose(); retire(this.mat); this.skeleton.dispose(); }
 }
 /** clips that can be played on the run -> moment of contact in seconds (0: just a cushioned touch) */

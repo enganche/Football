@@ -38,6 +38,8 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/craft.js` | Thể lực hai tầng, động tác rê bóng, sút giả, luật lợi thế |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
 | `src/view.js` và các file dựng hình | Three.js |
+| `src/audio.js` | Âm thanh. Tiếng bóng và còi tạo bằng code, tiếng khán giả là bản thu thật. Hai nhóm có âm lượng riêng |
+| `public/assets/sound/` | 11 đoạn khán giả, khoảng 600 KB, tải ngầm sau khi trận đã mở. Cắt bằng `tools/crowd.mjs` |
 | `src/teams.js`, `src/clubs.js` | 266 đội: mỗi dòng trong `clubs.js` là một đội (tên, thành phố, sân, sức mạnh, áo, biểu tượng) |
 | `src/heraldry.js`, `src/flags.js`, `src/laurels.js` | Vẽ logo, áo đấu, cờ và áp phích giải từ các dòng đó |
 | `src/comps.js`, `src/season.js` | 21 giải đấu và cách chạy một mùa |
@@ -90,6 +92,24 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Có bóng:** luôn có hai người mở góc phía trên, một người đi song song, một người lùi làm chỗ chuyền về, và người băng sau lưng hàng thủ. Một tiền vệ cùng hai trung vệ ở lại phía sau (`planAttack` và `runs` trong `src/brain.js`).
 - **Vai trò cá nhân:** trên nền luật chung, mỗi cầu thủ của cả hai đội có một kiểu chơi riêng, suy ra từ vị trí, chỉ số nổi bật so với các chỉ số còn lại của chính cầu thủ đó, chân thuận và kỹ năng (`src/roles.js`). Có 27 kiểu, ví dụ cánh bám biên và cánh bó trong, sát thủ vòng cấm và số 9 ảo. Kiểu chơi đổi chỗ đứng, cách chạy chỗ, việc chọn rê, chuyền, tạt hay sút, cách áp sát và tranh bóng. Màn hình Chiến thuật ghi vai trò của từng người và ba đối thủ cần chú ý.
 - **Vùng áp sát:** máy chỉ lao lên tranh khi bóng qua một vạch tùy lối chơi (`huntFrom` trong `src/tactics.js`), xa hơn thì giữ khối và che đường chuyền.
+- **Sức nặng của cầu thủ:** người đổ về trước khi bứt tốc, ngả ra khi phanh, nghiêng vào khúc cua và chao đi khi va chạm (`weigh` và `knock` trong `src/view.js`). Chỉ là hình, không đổi luật hay tốc độ.
+- **Chiếu lại cơ hội:** bóng trúng cột, sượt khung thành hoặc bị cản phá rồi ra ngoài thì xem lại khoảng 3 giây, cách nhau ít nhất 50 giây, bỏ qua bằng nút bất kỳ. Không có khi chơi online. Tắt được trong Cài đặt.
+- **Máy yếu:** cầu thủ ngoài khung hình không được vẽ và chỉ cập nhật động tác một phần ba số khung (`cull` trong `src/view.js`). Ở chế độ Tự động, mức đồ họa mà máy phải hạ xuống được nhớ trong một tuần. Chọn lại Tự động để máy đoán lại từ đầu.
+
+## Nguồn tiếng khán giả
+
+Sáu bản thu ở sân thật, tác giả ghi là phạm vi công cộng (Public Domain Mark) trên radio aporee, lưu ở Internet Archive. Không bắt buộc ghi công, nhưng nên ghi:
+
+| Bản thu | Tác giả | Dùng cho |
+| --- | --- | --- |
+| [Lisboa](https://archive.org/details/aporee_22905_26605) | Carlos Felgueiras | tiếng nền, bàn thắng, vỗ tay |
+| [Napoli](https://archive.org/details/aporee_67254_77805) | timmermans.noa | bàn thắng |
+| [Leeds](https://archive.org/details/aporee_31056_35699) | Alessandro Altavilla | tiếc nuối, vỗ tay |
+| [Istanbul](https://archive.org/details/aporee_22882_26577) | emreyucelen | tiếng nền lúc sôi động, huýt sáo |
+| [Madrid](https://archive.org/details/aporee_70612_82348) | Sono Mayrit | tiếc nuối, hát theo trống |
+| [München](https://archive.org/details/aporee_60840_69926) | Gerhard Wicho | hát theo trống, huýt sáo |
+
+Hai đoạn hát được làm nhòe thành tiếng vọng xa để không nghe ra tên câu lạc bộ thật. Muốn đổi đoạn, sửa `CUT` trong `tools/crowd.mjs` rồi chạy `node tools/crowd.mjs <thư mục chứa bản gốc>` (cần ffmpeg, tải khoảng 165 MB lần đầu).
 
 ## Chỉnh độ khó và lối chơi
 

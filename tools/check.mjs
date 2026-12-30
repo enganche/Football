@@ -1,5 +1,5 @@
 // npm test : quick checks that need no browser. Matches run headless, the server runs in a temporary folder.
-import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import assert from 'node:assert/strict'; import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { createServer } from 'vite'; import WebSocket from 'ws';
 import { Match, LEVELS } from '../src/match.js'; import { TEAMS, ALL } from '../src/teams.js'; import { STYLES, styleIndex, setTac } from '../src/tactics.js'; import { ROLES, roleOf, mindOf } from '../src/roles.js'; import { Bot } from './bot.mjs'; import { tips, RESTART } from '../src/hints.js'; import { padIcon, padKind } from '../src/pads.js'; import { gameServer } from '../server/game-server.js'; import { Lobby, Caster, NetMatch, RemotePad } from '../src/net.js';
 const FIRST = 'hda,dma,rtg,tda,cva,ctp,set,skh,lch,hvn,cdi,trd,bsa,vru,ltr,nga,vkg,hjo,cbr,tor,sim,tem,tsu,ryu,val,bri,gau,gal,ves,cos,zam,hos,mer,pam,kar,lac';
@@ -126,5 +126,9 @@ await test('icon trang, icon màn hình chính và hướng dẫn iOS', async ()
   for (const [, u] of html.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)" href="\/([^"]+)"/g)) assert(file('public/' + u).length > 100, u); assert(/apple-touch-icon/.test(html) && /apple-mobile-web-app-capable/.test(html) && /rel="manifest"/.test(html));
   const { FILES } = await import('./icons.mjs'); for (const k in FILES) assert.equal(file('public/icons/' + k).toString().replace(/\r/g, ''), FILES[k], k + ' is older than tools/icons.mjs');
   const { steps } = await import('../src/install.js'); for (const d of [{ ios: true }, { ios: true, ipad: true }, { ios: true, chrome: true }, { ios: true, inapp: true }]) assert.equal(steps(d).length, 3);
+});
+await test('tiếng khán giả: đủ file, đúng loại, không quá nặng', async () => {
+  const root = new URL('../', import.meta.url), src = readFileSync(new URL('src/audio.js', root), 'utf8'), names = [...src.match(/FILES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]), dir = new URL('public/assets/sound/', root); let sum = 0;
+  assert.deepEqual(readdirSync(dir).sort(), names.map((n) => n + '.mp3').sort()); for (const n of names) { const b = readFileSync(new URL(n + '.mp3', dir)); assert(b.subarray(0, 3).toString() === 'ID3' || (b[0] === 255 && b[1] >= 224), n + ' is not an mp3'); sum += b.length; } assert(sum < 700 * 1024, Math.round(sum / 1024) + ' KB'); for (const k of ['goal', 'ooh', 'clap', 'boo', 'chant']) assert(names.some((n) => n.replace(/\d$/, '') === k), k);
 });
 console.log(bad ? `${bad} mục lỗi` : 'Tất cả đều đạt'); process.exit(bad ? 1 : 0);

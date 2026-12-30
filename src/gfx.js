@@ -51,11 +51,13 @@ export class Post {
   }
   free() { if (this.main) { this.main.dispose(); this.L.forEach((t) => t.dispose()); this.main = null; this.w = 0; } }
   /** ask the graphics card for every shader of a scene ahead of time; resolves when they are ready */
-  ready(scene, cam, q) { const r = this.r; if (this.ok && (q.glow || q.film || q.aa !== this.ctxAA)) { this.size(q.aa); r.setRenderTarget(this.main); } const p = r.compileAsync(scene, cam); r.setRenderTarget(null); return p; }
+  /** the extra picture costs a weak machine more than smooth edges the canvas already has, so it is only made when something needs it */
+  extra(q) { return this.ok && (q.glow || q.film || (q.aa && !this.ctxAA)); }
+  ready(scene, cam, q) { const r = this.r; if (this.extra(q)) { this.size(q.aa); r.setRenderTarget(this.main); } const p = r.compileAsync(scene, cam); r.setRenderTarget(null); return p; }
   blit(m, to, clear = true) { const r = this.r; this.q.material = m; r.setRenderTarget(to); r.autoClear = clear; r.render(this.sc, this.cam); }
   /** q: the numbers above; amount: how strongly lamps bleed at this time of day */
   render(scene, cam, q, amount) {
-    const r = this.r; if (!this.ok || !(q.glow || q.film || q.aa !== this.ctxAA)) { this.free(); r.render(scene, cam); return; }
+    const r = this.r; if (!this.extra(q)) { this.free(); r.render(scene, cam); return; }
     this.size(q.aa); const ac = r.autoClear, sh = r.shadowMap.autoUpdate, L = this.L; r.setRenderTarget(this.main); r.autoClear = true; r.render(scene, cam); r.shadowMap.autoUpdate = false;
     if (q.glow) {
       const B = this.bright.uniforms; B.t.value = this.main.texture; B.p.value.set(1 / this.w, 1 / this.h); B.e.value = r.toneMappingExposure; this.blit(this.bright, L[0]);

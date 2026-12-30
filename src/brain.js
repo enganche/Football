@@ -122,7 +122,7 @@ export const Brain = {
   },
   sendRun(p, z) {
     const T = p.T, d = T.dir, line = this.offLine(T), x = d * Math.min(HX - 7, Math.max(line + 12, p.x * d + 12)); if (z === undefined) { let bs = -1; z = p.z * .8; for (const k of [-9, -4, 0, 4, 9]) { const q = cl(p.z * .8 + k, -HZ + 5, HZ - 5); let n = 9; for (const e of this.opp(T).players) if (!e.off && e.k) n = Math.min(n, hyp(e.x - d * Math.min(HX - 8, line + 8), e.z - q)); const s = n - Math.abs(k) * .25; if (s > bs) { bs = s; z = q; } } }
-    p.run = { x, z: cl(z, -HZ + 5, HZ - 5), t: 2.6, hold: true }; p.job = null;
+    p.run = { x, z: cl(z, -HZ + 5, HZ - 5), t: 2.6, hold: true }; p.job = null; if (!p.act && !this.isUser(p) && rand() < .4) this.anim(p, 'h_call', { right: true, in: .2, out: .35, w: .9 }); // an arm up: play it now
   },
 
   // ------------------------------------------------------------ individuals without the ball
