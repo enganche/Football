@@ -18,14 +18,14 @@ export const Feet = {
     const P = this.path, O = []; let near = null; for (const s of P) if (s.t < 2.2) near = s; for (const o of this.opp(p.T).players) if (!o.off && !(o.act && o.act.root) && near && Math.min(hyp(o.x - p.x, o.z - p.z), hyp(o.x - near.x, o.z - near.z), hyp(o.x - this.ball.x, o.z - this.ball.z)) < 13) O.push(o);
     let best = null, cut = 9; const v0x = lerp(p.vx, ax, .3), v0z = lerp(p.vz, az, .3);
     for (const q of P) {
-      if (Math.abs(q.x) > HX - .25 || Math.abs(q.z) > HZ - .25) break; let ot = 9; for (const o of O) ot = Math.min(ot, this.ttr(o, q.x, q.z)); if (q.y < 1.2 && ot < q.t - .08) cut = Math.min(cut, q.t); if (q.y > 1.3 || this.ttr(p, q.x, q.z) > q.t + .05) continue;
+      if (Math.abs(q.x) > HX - .25 || Math.abs(q.z) > HZ - .25) break; let ot = 9; for (const o of O) ot = Math.min(ot, this.ttr(o, q.x, q.z)); if (q.y < 1.2 && ot < q.t - .08) cut = Math.min(cut, q.t); if (q.y > (p.high ? 2.2 : 1.3) || this.ttr(p, q.x, q.z) > q.t + .05) continue;
       const n = Math.max(.2, q.t), s = q.t * 1.25 + hyp((q.x - p.x) / n - v0x, (q.z - p.z) / n - v0z) * (ot > q.t + .8 ? .11 : .07) + Math.max(0, q.t + .28 - ot) * 1.7 + (q.t > cut + .1 ? 1.3 : 0) + (q.v < 2.2 ? .35 : 0); if (!best || s < best.s) best = { x: q.x, z: q.z, t: q.t, s, ot }; else if (q.t > best.t + 1.3) break;
     }
     if (best) return best; const q = this.intercept(p); return q && { x: q.x, z: q.z, t: q.t, s: 9, ot: 0 };
   },
   /** every tick while a pass is on its way to him. The stick never takes him off the line of the ball; it says where he wants to go once he has it */
   receive(p, ax, az, dt) {
-    p.ax = ax; p.az = az; if (p.rvN !== this.pathN) { p.rvN = this.pathN; p.rv = this.rendezvous(p, ax, az); } const q = p.rv; if (!q) return false;
+    p.ax = ax; p.az = az; if (p.rvN !== this.pathN || p.rvH !== p.high) { p.rvN = this.pathN; p.rvH = p.high; p.rv = this.rendezvous(p, ax, az); } const q = p.rv; if (!q) return false;
     const vm = this.vmax(p), left = Math.max(.03, q.t - (this.t - this.pathAt)), dx = q.x - p.x, dz = q.z - p.z, D = hyp(dx, dz) || 1e-3, hurry = q.ot < q.t + .45; let v = D / Math.max(.09, left - .06) * 1.06 + (D > .5 ? .35 : 0); if (hurry) v = Math.max(v, D * 3.4); v = Math.min(vm, v, D * 7);
     p.wx = dx / D * v; p.wz = dz / D * v; p.sprint = v > vm * .84; if (v < 3.6 || D < 1 && left < .5) this.look(p, 4.4); return true;
   },

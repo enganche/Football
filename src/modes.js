@@ -1,6 +1,7 @@
 // Runs the long modes: tournaments, both careers and the card club. Turns a finished match into season, career or reward data.
 import { TEAMS, CORE, ALL, league, teamById, LOOKS, OWN, ovr, rng } from './teams.js';
 import { COMPS, FINAL, TABS } from './comps.js';
+import { poolOf } from './kick.js';
 import * as S from './season.js';
 import * as C from './cards.js';
 import { save } from './save.js';
@@ -24,7 +25,7 @@ export class Modes {
   get fav() { const t = ALL[this.a.s.t0]; return t.div < 2 ? t.id : 'hda'; }
   /** competition whose colours a screen wears */
   theme(sc) {
-    if (this.a.fix && this.a.match) return this.a.fix.comp || null; if (sc === 'compNew') return this.ct; if (sc === 'compRun') return this.cur ? S.compAt(this.cur.S) || this.cur.S.id || this.cur.S.type : null;
+    if (this.a.fix && this.a.match) return this.a.fix.comp || null; if (/^(hub|ready|teams)$/.test(sc)) return this.a.kick.comp; if (sc === 'compNew') return this.ct; if (sc === 'compRun') return this.cur ? S.compAt(this.cur.S) || this.cur.S.id || this.cur.S.type : null;
     const c = sc === 'mgr' && this.mt === 'next' ? this.mgr && this.mgr.c : sc === 'pro' && this.pt === 'next' ? this.pro && this.pro.c : null; if (!c || c.fired) return null; return c.sum ? this.crown(c) : S.compAt(c.S, undefined, c.div[c.club]);
   }
   /** the best cup of a finished season */
@@ -100,17 +101,17 @@ export class Modes {
       case 'cpick': case 'mpick': this.pickId = d.v; go(ui.screen); break;
       case 'plg': this.pl = d.v; go(ui.screen); break;
       // the list of all sides, for a friendly or an online room
-      case 'teams': { const net = ui.screen === 'online', t = net ? this.lobby.cfg.t : [a.s.t0, a.s.t1], i = +d.i; this.tp = { i, net, back: ui.screen, lg: ALL[t[i]].lg, cur: ALL[t[i]].id, off: ui.screen === 'home' ? '' : ALL[t[1 - i]].id }; go('teams'); break; }
+      case 'teams': { const net = ui.screen === 'online', q = ui.screen === 'hub' && a.kick.c, t = net ? this.lobby.cfg.t : q ? q.t.map((x) => ALL.findIndex((y) => y.id === x)) : [a.s.t0, a.s.t1], i = +d.i; this.tp = { i, net, pool: q ? poolOf(a.kick) : null, back: ui.screen, lg: ALL[t[i]].lg, cur: ALL[t[i]].id, off: ui.screen === 'home' ? '' : ALL[t[1 - i]].id }; go('teams'); break; }
       case 'tlg': this.tp.lg = d.v; go('teams'); break;
       case 'tback': go(this.tp.back); break;
-      case 'tpick': { const q = this.tp, n = ALL.findIndex((t) => t.id === d.v); if (q.net) { const g = this.lobby.cfg; if (this.lobby.R && g) { g.t[q.i] = n; this.lobby.set({ cfg: g }); } } else a.side(q.i, n); go(q.back); break; }
+      case 'tpick': { const q = this.tp, n = ALL.findIndex((t) => t.id === d.v); if (q.net) { const g = this.lobby.cfg; if (this.lobby.R && g) { g.t[q.i] = n; this.lobby.set({ cfg: g }); } } else if (q.pool) a.kick.set(q.i, d.v); else a.side(q.i, n); go(q.back); break; }
       case 'cstart': this.cur = this.comp[this.ct] = { S: S.start(this.ct, this.pickId, COMPS[this.ct].format === 'league' && !!this.once) }; this.store('comp'); go('compRun'); break;
       case 'cview': this.cv = d.v; go('compRun'); break;
       case 'cagain': this.ct = this.cur.S.id || this.cur.S.type; delete this.comp[this.ct]; this.store('comp'); this.pickId = this.cur.S.me; this.once = +TABS[2][2].includes(this.ct); this.cur = null; go('compNew'); break;
       case 'cend': while (!S.done(this.cur.S)) S.advance(this.cur.S, S.staticClub, null); this.store('comp'); go('compRun'); break;
       case 'cskip': for (let i = 0; i < 5 && !S.done(this.cur.S); i++) S.advance(this.cur.S, S.staticClub, null); this.store('comp'); go('compRun'); break;
       case 'csim': S.advance(this.cur.S, S.staticClub, null); this.store('comp'); go('compRun'); break;
-      case 'cplay': { const c = this.cur.S, t = S.mine(c), home = t.h === c.me, src = (id) => { const s = S.staticClub(id); return S.srcOf(id, s); }, ko = S.isKo(c); this.play({ src: [src(c.me), src(home ? t.a : t.h)], home: home ? 0 : 1, knockout: ko, ...this.venue(c.id || c.type, c, c.cal[c.at], t), done: (m) => { S.advance(c, S.staticClub, this.read(m, home).r); this.store('comp'); this.out('compRun'); } }); break; }
+      case 'cplay': { const c = this.cur.S, t = S.mine(c), home = t.h === c.me, src = (id) => { const s = S.staticClub(id); return S.srcOf(id, s); }, ko = S.isKo(c); a.kick.offer({ src: [src(c.me), src(home ? t.a : t.h)], home: home ? 0 : 1, knockout: ko, ...this.venue(c.id || c.type, c, c.cal[c.at], t), done: (m) => { S.advance(c, S.staticClub, this.read(m, home).r); this.store('comp'); this.out('compRun'); } }, 'compRun'); break; }
       // manager
       case 'career': go('career'); break;
       case 'mgr': this.mt = 'next'; this.sel = this.msel = this.say = null; if (M) go('mgr'); else { this.pickId = this.fav; go('mgrNew'); } break;

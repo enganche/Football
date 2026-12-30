@@ -1,7 +1,9 @@
 // Draws a match: rigs, ball, cameras, markers and goal replays.
 import * as THREE from 'three';
 import { Rig, paintPlayer, mixHex } from './player-model.js';
-import { faceOf, buildOf, shirt } from './teams.js';
+import { faceOf, buildOf } from './teams.js';
+import { cdist, pickKits } from './wear.js';
+export { pickKits } from './wear.js';
 import { Stadium, ballTexture } from './stadium.js';
 import { R, PITCH } from './physics.js';
 import { retire } from './shaders.js';
@@ -9,12 +11,6 @@ const cl = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - 
 /** one colour for each human on the pitch */
 export const SEAT = ['#ffe14a', '#35e0ff', '#ff7ad9', '#8dff6a'];
 export const CAMS = [{ id: 'tv', name: 'Truyền hình' }, { id: 'wide', name: 'Toàn cảnh' }, { id: 'pro', name: 'Sau lưng' }];
-const cdist = (a, b) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
-const stripe = (x, y) => shirt(x) !== x.a && cdist(x.b, y.a) < 70 ? 110 : 0; // white against green and white hoops
-const apart = (h, k) => cdist(shirt(h), shirt(k)) + 220 * Math.abs(lum(shirt(h)) - lum(shirt(k))) - stripe(h, k) - stripe(k, h);
-/** the visitors change when the shirts look alike; the home side only when that is still not enough */
-export function pickKits(h, a) { const two = (x) => { const s = apart(x, a.home); return s > 230 || s >= apart(x, a.away) ? a.home : a.away; }, k = two(h.home); if (apart(h.home, k) >= 150) return [h.home, k]; const q = two(h.away); return apart(h.away, q) > apart(h.home, k) + 40 ? [h.away, q] : [h.home, k]; }
-
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _f = new THREE.Frustum(), _s = new THREE.Sphere(), _pose = { speed: 0, rel: 0, stance: 'idle', over: null, look: 0 };
 export class View {
   constructor(renderer, match, o) {
@@ -25,7 +21,7 @@ export class View {
   /** the whole picture in small parts; each step tells how far it has come */
   *make() {
     const o = this.o; let n = 0; for (const _ of this.st.work) yield Math.min(.34, ++n * .024); yield* this.build(); yield .74;
-    const bm = this.ball = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 20), new THREE.MeshStandardMaterial({ map: ballTexture(o.brand && o.brand.ball), roughness: .42 })); bm.castShadow = true; bm.scale.setScalar(1.18); this.scene.add(bm); this.bq = new THREE.Quaternion(); this.bp = { x: 0, y: R, z: 0 };
+    const bm = this.ball = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 20), new THREE.MeshStandardMaterial({ map: ballTexture(o.ball !== undefined ? o.ball : o.brand && o.brand.ball), roughness: .42 })); bm.castShadow = true; bm.scale.setScalar(1.18); this.scene.add(bm); this.bq = new THREE.Quaternion(); this.bp = { x: 0, y: R, z: 0 };
     // markers
     const ring = (c, r0, r1) => { const g = new THREE.RingGeometry(r0, r1, 40); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .9, depthWrite: false })); m.renderOrder = 2; this.scene.add(m); return m; };
     const tri = (c) => { const s = new THREE.Shape(); s.moveTo(-.24, .3); s.lineTo(.24, .3); s.lineTo(0, 0); const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, toneMapped: false })); m.renderOrder = 9; this.scene.add(m); return m; };
@@ -92,8 +88,8 @@ export class View {
   }
   /** glowing ring for the lesson */
   beacon(at) { if (!this.bc) { const g = new THREE.RingGeometry(1.1, 1.6, 48); g.rotateX(-Math.PI / 2); this.bc = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#c9f73f', transparent: true, opacity: .9, depthWrite: false })); this.bc.renderOrder = 2; this.scene.add(this.bc); } this.bc.visible = !!at; if (at) { this.bc.position.set(at[0], .03, at[1]); this.bc.scale.setScalar(1 + Math.sin(this.t * 5) * .08); } }
-  /** paper in the scorers' colours, thrown from the stand behind the goal */
-  confetti(side, cols) { if (this.o.quality.paper === false) return; const n = this.cf ? this.cf.count : this.o.quality.crowd > .5 ? 420 : 160; if (!this.cf) { const m = this.cf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.16, .24), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n); m.frustumCulled = false; this.scene.add(m); } this.cp = Array.from({ length: n }, (_, i) => { this.cf.setColorAt(i, new THREE.Color(cols[i % cols.length])); const z = (Math.random() - .5) * 46; return { x: side * (57 + Math.random() * 6), y: 3 + Math.random() * 4, z, vx: -side * (3 + Math.random() * 9), vy: 7 + Math.random() * 8, vz: (Math.random() - .5) * 5, a: Math.random() * 6, w: 3 + Math.random() * 7 }; }); this.cf.instanceColor.needsUpdate = true; this.ct = 0; this.cf.visible = true; }
+  /** paper in the scorers' colours, thrown from the stand behind the goal, or from both sides of a stage at at = [x, z] */
+  confetti(side, cols, at = null) { if (this.o.quality.paper === false && !at) return; const n = this.cf ? this.cf.count : this.o.quality.crowd > .5 ? 420 : 160; if (!this.cf) { const m = this.cf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.16, .24), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n); m.frustumCulled = false; this.scene.add(m); } this.cp = Array.from({ length: n }, (_, i) => { this.cf.setColorAt(i, new THREE.Color(cols[i % cols.length])); const z = (Math.random() - .5) * 46, l = i % 2 ? 1 : -1; if (at) return { x: at[0] + l * (5.4 + Math.random()), y: .6 + Math.random() * 7, z: at[1] + (Math.random() - .5) * 5, vx: -l * (1 + Math.random() * 7), vy: 3 + Math.random() * 7, vz: (Math.random() - .3) * 5, a: Math.random() * 6, w: 3 + Math.random() * 7 }; return { x: side * (57 + Math.random() * 6), y: 3 + Math.random() * 4, z, vx: -side * (3 + Math.random() * 9), vy: 7 + Math.random() * 8, vz: (Math.random() - .5) * 5, a: Math.random() * 6, w: 3 + Math.random() * 7 }; }); this.cf.instanceColor.needsUpdate = true; this.ct = 0; this.cf.visible = true; }
   paper(dt) { if (!this.cf || !this.cf.visible) return; this.ct += dt; if (this.ct > 9) { this.cf.visible = false; return; } const M = _m, q = _q, e = _e, one = ONE, v = _v; this.cp.forEach((p, i) => { if (p.y > .02) { p.vy -= 9.8 * dt; const k = Math.exp(-dt * 1.9); p.vx *= k; p.vz *= k; p.vy = Math.max(-1.6, p.vy * Math.exp(-dt * .9)); p.x += (p.vx + Math.sin(p.a) * .8) * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.a += p.w * dt; } q.setFromEuler(e.set(p.a, p.a * .7, p.a * .3)); this.cf.setMatrixAt(i, M.compose(v.set(p.x, Math.max(.02, p.y), p.z), q, one)); }); this.cf.instanceMatrix.needsUpdate = true; }
   finish(dt) { const c = this.cam; this.paper(dt); this.turfMove(dt); if (!this.dry) this.cull(c); this.spots(); if (this.o.quality.shake === false) this.punch = 0; if (this.punch > 0) { this.punch = Math.max(0, this.punch - dt * 2.6); const f = c.fov; c.fov = f * (1 - .07 * this.punch * this.punch); c.updateProjectionMatrix(); this.draw(dt, c); c.fov = f; c.updateProjectionMatrix(); } else this.draw(dt, c); }
   /** players out of the picture are not drawn; with shadows on, only once their shadow is out of it too */

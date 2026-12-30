@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PITCH } from './physics.js';
 import { ground } from './grounds.js';
+import { painter } from './balls.js';
 import { retire } from './shaders.js';
 /** several indexed shapes as one */
 function join(G) { const g = new THREE.BufferGeometry(), idx = []; let o = 0; for (const q of G) { for (const i of q.index.array) idx.push(i + o); o += q.attributes.position.count; } for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(o * n); let i = 0; for (const q of G) { a.set(q.attributes[k].array, i); i += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, n)); } g.setIndex(idx); return g; }
@@ -236,19 +237,7 @@ export function ballTexture(style) {
   return tex(cvs(1024, 512, (c, w, h) => { c.fillStyle = '#fbfbf8'; c.fillRect(0, 0, w, h); const put = (lon, lat, r, f) => { const n = 28; c.fillStyle = f; for (const o of [-w, 0, w]) { c.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI, k = r * (1 + .22 * Math.cos(a * 3)), dl = k * Math.cos(a), dm = k * Math.sin(a), la = Math.max(-1.55, Math.min(1.55, lat + dl)), lo = lon + dm / Math.max(.2, Math.cos(la)); c.lineTo((lo / (2 * Math.PI) + .5) * w + o, (.5 - la / Math.PI) * h); } c.fill(); } };
     const ph = (1 + Math.sqrt(5)) / 2, V = []; for (const a of [-1, 1]) for (const b of [-ph, ph]) V.push([0, a, b], [a, b, 0], [b, 0, a]); V.forEach(([x, y, z], i) => { const l = Math.hypot(x, y, z), la = Math.asin(y / l), lo = Math.atan2(x, z); put(lo, la, .37, i % 2 ? '#1c2230' : '#ff4a2b'); put(lo, la, .27, i % 2 ? '#2d63ff' : '#1c2230'); put(lo, la, .13, '#fbfbf8'); }); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2; for (let i = 0; i < 6; i++) { c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, h / 2 + Math.sin(x / w * 4 * Math.PI + i * Math.PI / 3) * h * .3); c.stroke(); } }), { aniso: 8 });
 }
-/** competition balls: every pixel is looked up on the sphere, so the pattern has no seams */
-function compBall([kind, A, B, C]) {
-  const ph = (1 + Math.sqrt(5)) / 2, V = []; for (const a of [-1, 1]) for (const b of [-ph, ph]) V.push([0, a, b], [a, b, 0], [b, 0, a]); const N = V.map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }), T = N.map((n) => { const u = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0], d = n[0] * u[0] + n[1] * u[1] + n[2] * u[2], t = u.map((x, i) => x - n[i] * d), l = Math.hypot(...t), a = t.map((x) => x / l); return [a, [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]]]; });
-  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), a = rgb(A), b = rgb(B), c = rgb(C), w = rgb('#fbfbf8');
-  return tex(cvs(1024, 512, (g, W, H) => { const im = g.createImageData(W, H), D = im.data; for (let y = 0; y < H; y++) { const la = (.5 - (y + .5) / H) * Math.PI, sy = Math.sin(la), cy = Math.cos(la); for (let x = 0; x < W; x++) { const lo = ((x + .5) / W - .5) * 2 * Math.PI, p = [cy * Math.sin(lo), sy, cy * Math.cos(lo)]; let k = 0, m = -1, m2 = -1; for (let i = 0; i < 12; i++) { const d = p[0] * N[i][0] + p[1] * N[i][1] + p[2] * N[i][2]; if (d > m) { m2 = m; m = d; k = i; } else if (d > m2) m2 = d; }
-    const r = Math.acos(Math.min(1, m)), t = T[k], an = Math.atan2(p[0] * t[0][0] + p[1] * t[0][1] + p[2] * t[0][2], p[0] * t[1][0] + p[1] * t[1][1] + p[2] * t[1][2]), seam = m - m2; let q = w;
-    if (kind === 'star') { const s = .22 + .17 * (1 - Math.abs(((an / (Math.PI * 2) * 5 + 10) % 1) * 2 - 1)) ** 1.3 * 1.3; q = r < s ? (r < s * .55 ? b : a) : r < s + .035 ? c : w; }
-    else if (kind === 'peak') { const s = .40 - .20 * Math.abs(((an / (Math.PI * 2) * 3 + 9) % 1) * 2 - 1); q = r < s ? (k % 2 ? a : b) : r < s + .05 ? c : r < s + .09 ? (k % 2 ? b : a) : w; }
-    else if (kind === 'bolt') { const u = r * Math.cos(an), v = r * Math.sin(an), z = Math.abs(u - (v > 0 ? .10 : -.10)) < .13 - Math.abs(v) * .22; q = z ? a : r < .40 && r > .35 ? b : w; }
-    else if (kind === 'petal') { const s = .26 + .11 * Math.cos(an * 6); q = r < .10 ? b : r < s ? a : r < s + .03 ? b : w; if (q === w && seam < .02) q = c; }
-    else if (kind === 'swirl') { const s = Math.sin(an * 3 + r * 13); q = r < .43 && s > .15 ? (r < .22 ? b : a) : r < .43 && s < -.72 ? c : w; }
-    else if (kind === 'half') { const u = Math.sin(an + r * 1.5); q = r < .36 ? (u > 0 ? a : b) : w; if (r < .15) q = u > 0 ? b : a; }
-    else if (kind === 'ray') { const s = Math.cos(an * 8); q = r < .17 ? c : r < .40 && s > .1 + r ? a : w; if (q === w && seam < .045) q = b; }
-    else { const s = Math.sin(p[1] * 7 + Math.sin(lo * 3) * 1.5), e = Math.cos(lo * 2 + p[1] * 3); q = Math.abs(s) < .24 ? b : Math.abs(e) < .15 ? c : s > .82 ? a : w; }
-    const sh = seam < .008 ? .72 : 1, i = (y * W + x) * 4; D[i] = q[0] * sh; D[i + 1] = q[1] * sh; D[i + 2] = q[2] * sh; D[i + 3] = 255; } } g.putImageData(im, 0, 0); }), { aniso: 8 });
+/** competition balls: every pixel is looked up on the sphere, so the pattern has no seams (balls.js) */
+function compBall(style) {
+  const at = painter(style); return tex(cvs(1024, 512, (g, W, H) => { const im = g.createImageData(W, H), D = im.data; for (let y = 0; y < H; y++) { const la = (.5 - (y + .5) / H) * Math.PI, sy = Math.sin(la), cy = Math.cos(la); for (let x = 0; x < W; x++) { const lo = ((x + .5) / W - .5) * 2 * Math.PI, q = at([cy * Math.sin(lo), sy, cy * Math.cos(lo)], lo), i = (y * W + x) * 4; D[i] = q[0]; D[i + 1] = q[1]; D[i + 2] = q[2]; D[i + 3] = 255; } } g.putImageData(im, 0, 0); }), { aniso: 8 });
 }

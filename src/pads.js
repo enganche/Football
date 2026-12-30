@@ -21,6 +21,7 @@ const ARROW = { up: 'M12-.6l2.9 3.1H9.1z', down: 'M12 24.6l-2.9-3.1h5.8z', left:
 const stick = (t, name, ways) => svg(24, name, `<circle cx="12" cy="12" r="8.4" fill="${LIGHT}" stroke="${INK}" stroke-opacity=".45" stroke-width=".8"/>` + text(t, 12, 16.7, 13.4) + `<path d="${ways.map((w) => ARROW[w]).join('')}" fill="${LIGHT}" stroke="${INK}" stroke-opacity=".55" stroke-width=".5"/>`);
 /** the picture for a slot on this family of pad */
 export function padIcon(slot, kind = 'xbox') {
+  if (slot === 'start') return svg(24, kind === 'ps' ? 'Options' : kind === 'switch' ? 'cộng' : 'Menu', disc('#e9edf3', INK) + `<path d="${kind === 'switch' ? 'M12 7v10M7 12h10' : 'M7.5 8.500h9M7.5 12h9M7.5 15.500h9'}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`); if (slot === 'r2') slot = 'sprint';
   if (XB[slot]) return face(slot, kind); const n = SHOULDER[kind][slot]; if (n) return (slot[1] === '1' ? bumper : trigger)(n, slot === 'r1' || slot === 'sprint');
   if (slot === 'move' || slot === 'side') return stick('L', 'cần trái', slot === 'side' ? ['left', 'right'] : Object.keys(ARROW)); return stick('R', 'cần phải', Object.keys(ARROW));
 }

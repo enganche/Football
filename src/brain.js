@@ -11,7 +11,7 @@ export const Brain = {
   stepVel(p, vx, vz, wx, wz, dt, al = 1) {
     const s = hyp(vx, vz), ws = hyp(wx, wz), vm = this.vmax(p) * 1.04, ag = .86 + p.info.dri / 420; const g = lerp(.22, 1, cl((al + .2) / .9, 0, 1)); let dx = wx * g - vx, dz = wz * g - vz;
     if (s < .4) { const a = 10.5 * dt * ag, d = hyp(dx, dz); if (d > a) { dx *= a / d; dz *= a / d; } return [vx + dx, vz + dz]; }
-    const ux = vx / s, uz = vz / s; let l = dx * ux + dz * uz, tx = dx - l * ux, tz = dz - l * uz; const up = (9.2 * Math.max(.05, 1 - s / vm) + 1.2) * dt * ag, dn = -(ws < .2 ? 9.5 : 13) * dt * ag; l = cl(l, dn, up); const t = hyp(tx, tz), lat = lerp(17, 11.5, cl((s - 4) / 4, 0, 1)) * dt * ag; if (t > lat) { tx *= lat / t; tz *= lat / t; }
+    const ux = vx / s, uz = vz / s; let l = dx * ux + dz * uz, tx = dx - l * ux, tz = dz - l * uz; const up = (9.2 * Math.max(.05, 1 - s / vm) + 1.2) * dt * ag * (p.burst > this.t ? 1.4 : 1), dn = -(ws < .2 ? 9.5 : 13) * dt * ag; l = cl(l, dn, up); const t = hyp(tx, tz), lat = lerp(17, 11.5, cl((s - 4) / 4, 0, 1)) * dt * ag; if (t > lat) { tx *= lat / t; tz *= lat / t; }
     return [vx + l * ux + tx, vz + l * uz + tz];
   },
   /** legs and hips: a player runs where he faces; he only side-steps or back-pedals slowly while watching the ball */
@@ -127,7 +127,7 @@ export const Brain = {
 
   // ------------------------------------------------------------ individuals without the ball
   offball(p, dt) {
-    const T = p.T, d = T.dir, b = this.ball, o = this.owner, L = this.lv(T), chase = T.chasers.indexOf(p);
+    const T = p.T, d = T.dir, b = this.ball, o = this.owner, L = this.lv(T), chase = T.chasers.indexOf(p); if (T.blink > this.t && !o && p.bx !== undefined) { p.wx = p.bx; p.wz = p.bz; return; } // it has just gone past them
     if (this.held) { const mine = this.held.T === T; this.cruise(p, p.hx, p.hz, mine ? .45 : .55, dt); if (hyp(p.wx, p.wz) < 2) this.look(p); return; }
     if (!o) {
       const it = p.it, mate = this.target && this.target.T === T, me = this.target === p; if (it && (me || (chase === 0 && !(mate && this.target.eta < p.eta + .5)) || (chase === 1 && !mate && !T.att && -b.x * d > 24 && p.eta < T.chasers[0].eta + .3))) {

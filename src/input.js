@@ -1,4 +1,5 @@
 // Keyboard, gamepad and touch input -> one controller state per human player.
+import { Lean, wait } from './nav.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 export const ACTS = ['pass', 'through', 'lob', 'shoot'];
 // button diamond: down / up / left / right. FC shoots with the right button, PES with the left one.
@@ -66,8 +67,19 @@ export class Controller {
   pw(k) { const h = this.time - this.t0[k]; return cl(h / (k === 'shoot' ? .85 : .8), .04, 1); }
 }
 
-/** Menu navigation from keyboard and pads. */
+/** Menu navigation from keyboard and pads. act(k, source): up down left right ok back x y start tl tr (bumpers) zl zr (triggers), ml mr (D-pad during play); scroll(v) follows the right stick */
 export class MenuNav {
-  constructor(act) { this.act = act; this.prev = {}; this.rep = 0; addEventListener('keydown', (e) => { if (/INPUT/.test(e.target.tagName) && !/Escape|Arrow(Up|Down)/.test(e.code)) return; if (/INPUT/.test(e.target.tagName)) e.target.blur(); if (e.repeat && !/^Arrow/.test(e.code)) return; const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', KeyP: 'start', KeyQ: 'tl', KeyE: 'tr' }[e.code]; if (k) act(k, 'keys'); }); }
-  poll(dt) { const P = pads(), b = {}; for (const p of P) { const B = (i) => p.buttons[i] && p.buttons[i].pressed; if (B(12) || p.axes[1] < -.6) b.up = 1; if (B(13) || p.axes[1] > .6) b.down = 1; if (B(14) || p.axes[0] < -.6) b.left = 1; if (B(15) || p.axes[0] > .6) b.right = 1; if (B(0)) b.ok = 1; if (B(1)) b.back = 1; if (B(9)) b.start = 1; if (B(14)) b.ml = 1; if (B(15)) b.mr = 1; if (B(4)) b.tl = 1; if (B(5)) b.tr = 1; } this.rep -= dt; for (const k in b) if (!this.prev[k] || (this.rep <= 0 && /up|down|left|right/.test(k))) { this.rep = this.prev[k] ? .13 : .38; lastKind = 'pad'; this.act(k, 'pad'); } this.prev = b; }
+  constructor(act, scroll = () => {}) {
+    this.act = act; this.scroll = scroll; this.prev = {}; this.left = 0; this.n = 0; this.way = ''; this.lean = new Lean();
+    addEventListener('keydown', (e) => { if (/INPUT/.test(e.target.tagName) && !/Escape|Arrow(Up|Down)/.test(e.code)) return; if (/INPUT/.test(e.target.tagName)) e.target.blur(); if (e.repeat && !/^Arrow/.test(e.code)) return; const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', KeyP: 'start', KeyQ: 'tl', KeyE: 'tr' }[e.code]; if (k) act(k, 'keys'); });
+  }
+  poll(dt) {
+    const b = {}; let x = 0, y = 0, ry = 0, way = ''; for (const p of pads()) {
+      const B = (i) => { const q = p.buttons[i]; return !!q && (q.pressed || q.value > .5); }, A = p.axes; [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [9, 'start'], [4, 'tl'], [5, 'tr'], [6, 'zl'], [7, 'zr'], [14, 'ml'], [15, 'mr']].forEach(([i, k]) => { if (B(i)) b[k] = 1; });
+      if (B(12)) way = 'up'; else if (B(13)) way = 'down'; else if (B(14)) way = 'left'; else if (B(15)) way = 'right'; if (Math.hypot(A[0] || 0, A[1] || 0) > Math.hypot(x, y)) { x = A[0] || 0; y = A[1] || 0; } if (Math.abs(A[3] || 0) > Math.abs(ry)) ry = A[3];
+    }
+    const lean = this.lean.read(x, y); way = way || lean; const go = (k) => { lastKind = 'pad'; this.act(k, 'pad'); };
+    if (way !== this.way) { this.way = way; this.n = 0; this.left = wait(0); if (way) go(way); } else if (way && (this.left -= dt) <= 0) { this.n++; this.left = wait(this.n); go(way); }
+    for (const k in b) if (!this.prev[k]) go(k); this.prev = b; if (Math.abs(ry) > .25) this.scroll(ry * dt);
+  }
 }

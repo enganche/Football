@@ -40,8 +40,8 @@ export const Assist = {
 
   // ------------------------------------------------------------ finishing and passing
   /** the side of the goal with more of it showing, past the keeper and the bodies in the way */
-  openCorner(p) {
-    const d = p.T.dir, gx = d * HX, b = this.ball, O = this.opp(p.T).players; let best = 0, bs = -9; for (const a of [-.86, -.7, .7, .86]) { const z = a * GH, D = hyp(gx - b.x, z - b.z) || 1, ux = (gx - b.x) / D, uz = (z - b.z) / D; let s = -Math.abs(a) * .12; for (const o of O) { if (o.off) continue; const rx = o.x - b.x, rz = o.z - b.z, l = rx * ux + rz * uz; if (l < .4 || l > D + 1) continue; const e = Math.abs(rx * uz - rz * ux), r = o.k ? .75 : 2.6; if (e < r) s -= (1 - e / r) * (o.k ? .7 : 1); } if (s > bs) { bs = s; best = a; } } return best;
+  openCorner(p, want = 0) {
+    const d = p.T.dir, gx = d * HX, b = this.ball, O = this.opp(p.T).players; let best = 0, bs = -9; for (const a of [-.88, -.72, -.5, .5, .72, .88]) { const z = a * GH, D = hyp(gx - b.x, z - b.z) || 1, ux = (gx - b.x) / D, uz = (z - b.z) / D; let s = Math.abs(a) * .3 - (Math.abs(a) > .8 ? .1 : 0) + want * a * .6; for (const o of O) { if (o.off) continue; const rx = o.x - b.x, rz = o.z - b.z, l = rx * ux + rz * uz; if (l < .4 || l > D + 1) continue; const e = Math.abs(rx * uz - rz * ux), r = o.k ? .75 : 2.6; if (e < r) s -= (1 - e / r) * (o.k ? .7 : 1); } if (s > bs) { bs = s; best = a; } } return best;
   },
   /** a press held a little too long or too short still gives a sensible shot from that distance */
   shotPower(p, w) { const h = this.help, D = hyp(p.T.dir * HX - this.ball.x, this.ball.z), hi = D < 13 ? .62 : D < 20 ? .74 : .82, lo = D < 13 ? .16 : D < 20 ? .3 : .42; return w > hi ? lerp(w, hi, h * .85) : w < lo ? lerp(w, lo, h * .8) : w; },

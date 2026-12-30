@@ -60,7 +60,7 @@ export const Keeper = {
   stopShot(p, gx) {
     const T = p.T, d = T.dir, b = this.ball, S = this.shot, sk = this.gkSkill(p), vx = -b.vx * d; if (vx < 4 || hyp(b.x - gx, b.z) > 48) return false; const past = (b.x - p.x) * d < .1, age = this.t - this.pathAt; let G = null, hit = null; for (const q of this.path) { if (!hit && !past && (q.x - p.x) * d <= 0) hit = q; if ((q.x - gx) * d <= R) { G = q; break; } } if (past || !hit) return false;
     const wide = G ? Math.abs(G.z) : 99, high = G ? G.y : 9, on = wide < GH + 1 && high < GT + .6; if (!on && !(S && S.pen)) return false;
-    if (S && S.set === undefined) S.set = !S.pen && S.t - (p.setT ?? -9) < .2; const big = !!(S && S.set);
+    if (S && S.set === undefined) S.set = !S.pen && (S.head || S.t - (p.setT ?? -9) < .2); /* he has watched the cross all the way */ const big = !!(S && S.set);
     if (S && this.t - S.t < (S.pen ? .03 : big ? .165 - sk * .075 : .23 - sk * .06)) { p.stance = 'gkset'; p.wx = p.wz = 0; p.face = yawOf(d, 0); return true; }
     const now = this.t - this.kickT, tt = Math.max(0, hit.t - age), dz = hit.z - p.z + (S ? cl(tt * 2.4, .3, 1) * (S.dec ?? (S.dec = gauss() * (.42 - sk * .12) * (this.level.gk < 1 && !T.controller ? 1.5 : 1))) : 0); p.face = yawOf(d, 0); p.stance = 'gkset';
     if (S && S.pen) { this.penDive(p, hit, dz, tt); return true; }

@@ -18,7 +18,7 @@ const nat = (t) => t.lg === 'nat' && t.nat !== undefined, cvs = (w, h, f) => { c
 const LINE = 13, GAP = .82; /* where the teams line up, and how far apart they stand */
 const HOLD = ['h_stand', 'h_hips', 'h_stand', 'h_stand', 'h_hips'];
 /** which show a match gets. 0: none, 1: title and kick-off, 2: everything */
-export const showFor = (fx, T, level) => !level || !fx || fx.start || fx.pensOnly ? 0 : fx.comp || (nat(T[0]) && nat(T[1])) ? level : 0;
+export const showFor = (fx, T, level) => !level || !fx || fx.start || fx.pensOnly ? 0 : level;
 
 export class Intro {
   /** o: {fx, level, kits, ground, time, touch, box} — fx.home: 0 when my side plays at home */
@@ -59,7 +59,7 @@ export class Intro {
   }
   cup(d) { return { d, tag: 'cup', on: () => { this.hide(); this.card(this.strap(COMPS[this.comp].prize, [this.o.fx.stage || COMPS[this.comp].kind])); }, pose: (dt, u, t) => { this.lineUp(1, dt); if (this.cupMesh) this.cupMesh.rotation.y = .5 + t * .28; }, cam: (u) => [[lerp(.85, .35, u), lerp(1.28, 1.42, u), 19.6 + lerp(1.9, 1.62, u)], [0, 1.34, 19.6], 34], near: false, low: 1 }; }
   /** along the row, home side first */
-  lines(d) { return { d, tag: 'lines', on: () => { this.hide(); this.card(this.strap(this.comp ? COMPS[this.comp].slogans[1] || '' : '', [])); }, pose: (dt) => this.lineUp(1, dt), cam: (u) => { const k = ease(u); return [[lerp(-9.6, 8.4, k), 1.62, LINE + 3.5], [lerp(-7.4, 6.4, k), 1.38, LINE], 33]; }, near: false }; }
+  lines(d) { return { d, tag: 'lines', on: () => { this.hide(); this.card(this.comp ? this.strap(COMPS[this.comp].slogans[1] || '', []) : this.strap(ground(this.o.ground).city, [ground(this.o.ground).name])); }, pose: (dt) => this.lineUp(1, dt), cam: (u) => { const k = ease(u); return [[lerp(-9.6, 8.4, k), 1.62, LINE + 3.5], [lerp(-7.4, 6.4, k), 1.38, LINE], 33]; }, near: false }; }
   /** one anthem: first the whole side behind its flag, then face after face */
   sing(i) {
     const T = this.side[i].src, s = i ? 1 : -1, all = this.row[i].length; return [
@@ -90,7 +90,7 @@ export class Intro {
   hide() { this.box.classList.remove('kick'); }
   card(html) { const e = this.box.firstChild; if (!e) return; if (this.old) this.old.remove(); const n = document.createElement('div'); n.className = 'tv'; n.innerHTML = html; this.old = null; for (const o of [...e.children]) { o.classList.add('bye'); this.old = o; setTimeout(() => o.remove(), 260); } if (html) e.append(n); }
   place() { const D = ground(this.o.ground); return `<div class="plc"><b>${esc(D.name)}</b><span>${esc(D.city)} · ${(TIMES[this.o.time] || TIMES.day).name}</span></div>`; }
-  head(stage) { const q = COMPS[this.comp]; return q ? `<div class="tmk"><img src="${markUrl(this.comp)}" alt=""><b>${esc(say(this.comp, q.word))}</b><span>${esc(stage || q.kind)}</span></div>` : `<div class="tmk"><img src="/icons/mark.svg" alt=""><b>GIAO HỮU</b><span>Đội tuyển quốc gia</span></div>`; }
+  head(stage) { const q = COMPS[this.comp]; return q ? `<div class="tmk"><img src="${markUrl(this.comp)}" alt=""><b>${esc(say(this.comp, q.word))}</b><span>${esc(stage || q.kind)}</span></div>` : `<div class="tmk"><img src="/icons/mark.svg" alt=""><b>GIAO HỮU</b><span>${this.side.every((T) => nat(T.src)) ? 'Đội tuyển quốc gia' : this.o.fx.duo ? 'Hai người chơi' : 'Câu lạc bộ'}</span></div>`; }
   titleCard() { const cut = this.pack.title === 'board', letters = (s) => cut ? [...s].map((c, i) => `<i style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('') : esc(s); return `<div class="tt t-${this.pack.title}"><div class="bg"></div>${this.head(this.o.fx.stage)}${this.side.map((T, i) => `<div class="sd sd${i}"><img src="${nat(T.src) ? flagUrl(T.src.nat) : crestUrl(T.src.id)}" class="${nat(T.src) ? 'fl' : ''}" alt=""><em>${esc(T.src.short)}</em><b>${letters(T.src.name)}</b></div>`).join('')}<div class="x"></div>${this.place()}</div>`; }
   strap(top, L) { return `<div class="sp">${this.comp ? `<img src="${markUrl(this.comp)}" alt="">` : ''}<div><span>${esc(top)}</span>${L.map((n) => `<b>${esc(n)}</b>`).join('')}</div></div>`; }
   hymn(T) { return `<div class="hy"><img src="${flagUrl(T.nat)}" alt=""><div><span>Hát quốc ca</span><b>${esc(T.name)}</b></div><i></i><i></i><i></i><i></i><i></i></div>`; }
