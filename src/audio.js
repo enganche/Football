@@ -7,11 +7,11 @@ const vary = (k) => 1 + (Math.random() * 2 - 1) * k, sq = (v) => v * v;
 /** mouth shapes: [centre, sharpness, share] of the three bands a voice is squeezed through */
 const VOWEL = { a: [[760, 5, 1], [1250, 6, .6], [2600, 7, .22]], o: [[460, 5, 1], [860, 6, .5], [2400, 7, .12]], u: [[330, 5, 1], [720, 6, .32], [2250, 7, .06]] };
 export const Sound = {
-  vol: .8, on: true, mix: { crowd: 1, play: 1 }, live: false,
+  vol: .8, on: true, mix: { crowd: 1, play: 1, music: 1 }, live: false, ctx: () => A, bus: (k) => B[k],
   init() {
     if (A) { if (A.state !== 'running' && !document.hidden) A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { A = new C(); } catch { return; }
     M = A.createGain(); M.gain.value = this.on ? sq(this.vol) * 1.25 : 0; limit = A.createDynamicsCompressor(); limit.threshold.value = -12; limit.knee.value = 8; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .2; M.connect(limit); limit.connect(A.destination);
-    for (const k of ['crowd', 'play']) { B[k] = A.createGain(); B[k].gain.value = sq(this.mix[k]); B[k].connect(M); }
+    for (const k of ['crowd', 'play', 'music']) { B[k] = A.createGain(); B[k].gain.value = sq(this.mix[k]); B[k].connect(M); }
     const n = A.sampleRate * 4; noise = A.createBuffer(2, n, A.sampleRate); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = .97 * b + .03 * w; d[i] = b * 5.5 + w * .10; } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[n - 4000 + i] * (1 - t); } }
     crowd = {}; const mk = (f, q, g) => { const s = A.createBufferSource(); s.buffer = noise; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4; const b = A.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const G = A.createGain(); G.gain.value = 0; s.connect(b); b.connect(G); G.connect(B.crowd); s.start(); return { g: G, s, base: g }; }; crowd.low = mk(420, .6, .34); crowd.mid = mk(900, .9, .20); crowd.hi = mk(1900, .8, .05);
   },
@@ -45,7 +45,7 @@ export const Sound = {
   /** the mix as a track for goal clips */
   stream() { if (!A || !A.createMediaStreamDestination) return null; if (!this.sd) { this.sd = A.createMediaStreamDestination(); limit.connect(this.sd); } return this.sd.stream; },
   setVol(v, on) { this.vol = v; this.on = on; if (M) M.gain.setTargetAtTime(on ? sq(v) * 1.25 : 0, A.currentTime, .05); },
-  setMix(c, p) { this.mix = { crowd: c, play: p }; if (A) for (const k in B) B[k].gain.setTargetAtTime(sq(this.mix[k]), A.currentTime, .05); },
+  setMix(c, p, m = 1) { this.mix = { crowd: c, play: p, music: m }; if (A) for (const k in B) B[k].gain.setTargetAtTime(sq(this.mix[k]), A.currentTime, .05); },
   /** a page nobody looks at makes no noise and costs no battery */
   sleep(h) { if (!A) return; h ? A.suspend() : A.resume(); },
   /** the murmur of the stands; it breathes a little by itself. Called every frame, passed on a few times a second */

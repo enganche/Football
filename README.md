@@ -43,6 +43,8 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/teams.js`, `src/clubs.js` | 266 đội: mỗi dòng trong `clubs.js` là một đội (tên, thành phố, sân, sức mạnh, áo, biểu tượng) |
 | `src/heraldry.js`, `src/flags.js`, `src/laurels.js` | Vẽ logo, áo đấu, cờ và áp phích giải từ các dòng đó |
 | `src/comps.js`, `src/season.js` | 21 giải đấu và cách chạy một mùa |
+| `src/packs.js`, `src/tv.css` | Bộ đồ họa truyền hình của từng giải: bảng tỉ số, thẻ tiêu đề, bảng đội hình, kiểu chuyển cảnh, cổng ra sân, kiểu nhạc |
+| `src/intro.js`, `src/music.js` | Cảnh đầu trận và nhạc của nó. Nhạc giải và bài hát của các đội tuyển đều do code soạn, không phải quốc ca thật |
 | `src/grounds.js`, `src/stadium.js` | 15 sân có tên, 9 mẫu sân đổi màu theo đội nhà, và phần dựng hình |
 | `src/load.js`, `src/shaders.js` | Màn hình tải, chia việc dựng sân thành từng phần nhỏ, giữ lại shader giữa các trận |
 | `src/ui.js`, `src/screens.js`, `src/main.js` | Giao diện và luồng game |
@@ -87,6 +89,8 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Sút giả:** đang giữ nút sút thì bấm chuyền, bóng đi theo hướng cần.
 - **Lợi thế:** bị phạm lỗi mà đội vẫn còn bóng thì trọng tài cho đá tiếp tối đa 2,6 giây. Mất bóng thì thổi lại, thẻ rút ở lần bóng chết kế tiếp.
 - **Đánh biên và phạt góc:** cầu thủ cánh bám biên khi còn đường, tạt khi trong vòng cấm có người. Thủ môn chỉ ra bắt bóng bổng trong khoảng 6 đến 7 mét trước khung thành, xa hơn thì hai bên tranh chấp bằng đầu.
+- **Cảnh đầu trận:** có ở mọi trận của giải và mọi trận giữa hai đội tuyển, bấm phím bất kỳ để vào thẳng trận. Hai đội tuyển gặp nhau thì có màn hát quốc ca, đội khách trước, chủ nhà sau. Trận chung kết có cúp đặt bên lối ra sân. Tắt hoặc rút ngắn ở Cài đặt, mục Cảnh đầu trận và Nhạc đầu trận.
+- **Thêm một giải:** ngoài dòng trong `src/comps.js` cần một dòng trong `src/packs.js` và một khối `[data-comp=...]` trong `src/tv.css`. `npm test` báo nếu thiếu hoặc trùng giải khác.
 - **Chọn áo:** đội khách đổi áo khi hai áo nhìn giống nhau từ xa (`pickKits` trong `src/view.js`).
 - **Mất bóng:** một người áp sát, một người bọc lót, còn lại giữ khối. Khi người chơi đã tự theo bóng thì không đồng đội nào lao lên cùng. Tiền đạo cắm và cầu thủ cánh ở xa bóng đứng cao, giãn rộng để chờ phản công (`outlets` trong `src/tactics.js`).
 - **Có bóng:** luôn có hai người mở góc phía trên, một người đi song song, một người lùi làm chỗ chuyền về, và người băng sau lưng hàng thủ. Một tiền vệ cùng hai trung vệ ở lại phía sau (`planAttack` và `runs` trong `src/brain.js`).

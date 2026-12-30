@@ -3,6 +3,7 @@
 import { ALL, teamById } from './teams.js';
 import { bgUrl, markUrl } from './comps.js';
 import { crestSvg, kitSvg, shirtSvg } from './heraldry.js';
+import { flag } from './cards.js';
 const V = ['home', 'away', 'gk'], CLUBS = ['own', ...ALL.filter((t) => !t.em).map((t) => t.id)], crest = {}, kit = {}, busy = {};
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 // sides from the tables have no picture files: theirs are drawn in code the first time they are asked for
@@ -18,6 +19,10 @@ export const hasKits = (ids) => ids.every((c) => V.every((v) => kit[c + '-' + v]
 export const kits = (ids) => Promise.all(ids.map((c) => busy[c] || (busy[c] = Promise.all([wantCrest(c), ...V.map((v) => load(kitUrl(c, v)).then((i) => { kit[c + '-' + v] = i; }, () => { delete busy[c]; }))]))));
 export function loadArt(tick, first = []) { const one = (c) => wantCrest(c).then(() => tick && tick()); return Promise.all([...CLUBS.map(one), kits(first).then(() => tick && tick())]); }
 export const ART_COUNT = CLUBS.length + 1;
+const cloth = {};
+export const flagUrl = (n) => blob('f' + n, () => flag(n).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" ')), flagImg = (n) => cloth[n];
+/** resolves when these flags can be painted */
+export const flags = (L) => Promise.all(L.map((n) => cloth[n] || load(flagUrl(n)).then((i) => { cloth[n] = i; }, () => {})));
 const brand = {};
 /** poster and mark of a competition; `then` runs once both can be painted */
 export function compArt(id, then) { const q = brand[id] || (brand[id] = {}); if (!q.job) q.job = Promise.all([load(bgUrl(id)), load(markUrl(id))]).then(([bg, mark]) => { q.bg = bg; q.mark = mark; }, () => {}); if (then) q.job.then(then); return q; }
