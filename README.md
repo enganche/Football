@@ -35,6 +35,7 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/tactics.js` | Sáu lối chơi, chuyển trạng thái, hàng thủ, thời điểm áp sát, huấn luyện viên máy |
 | `src/roles.js` | Vai trò và sở thích của từng cầu thủ theo vị trí, chỉ số, chân thuận |
 | `src/assist.js` | Trợ giúp ngầm cho người chơi và cân bằng trận đấu |
+| `src/duel.js` | Tranh chấp tay đôi: tì vai, gỡ bóng, loạng choạng, và lúc nào thì không được đổi người |
 | `src/craft.js` | Thể lực hai tầng, động tác rê bóng, sút giả, luật lợi thế |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
 | `src/view.js` và các file dựng hình | Three.js |
@@ -97,6 +98,7 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Vai trò cá nhân:** trên nền luật chung, mỗi cầu thủ của cả hai đội có một kiểu chơi riêng, suy ra từ vị trí, chỉ số nổi bật so với các chỉ số còn lại của chính cầu thủ đó, chân thuận và kỹ năng (`src/roles.js`). Có 27 kiểu, ví dụ cánh bám biên và cánh bó trong, sát thủ vòng cấm và số 9 ảo. Kiểu chơi đổi chỗ đứng, cách chạy chỗ, việc chọn rê, chuyền, tạt hay sút, cách áp sát và tranh bóng. Màn hình Chiến thuật ghi vai trò của từng người và ba đối thủ cần chú ý.
 - **Vùng áp sát:** máy chỉ lao lên tranh khi bóng qua một vạch tùy lối chơi (`huntFrom` trong `src/tactics.js`), xa hơn thì giữ khối và che đường chuyền.
 - **Sức nặng của cầu thủ:** người đổ về trước khi bứt tốc, ngả ra khi phanh, nghiêng vào khúc cua và chao đi khi va chạm (`weigh` và `knock` trong `src/view.js`). Chỉ là hình, không đổi luật hay tốc độ.
+- **Sút xa:** trong khoảng 15 m sút dễ trúng, càng ra xa bóng càng tản và phần trợ giúp ngắm càng giảm, trừ cầu thủ có kỹ năng sút xa. Bóng bay lâu thì thủ môn đọc được, bước ngang nhảy bắt hoặc với tay cao hơn.
 - **Chiếu lại cơ hội:** bóng trúng cột, sượt khung thành hoặc bị cản phá rồi ra ngoài thì xem lại khoảng 3 giây, cách nhau ít nhất 50 giây, bỏ qua bằng nút bất kỳ. Không có khi chơi online. Tắt được trong Cài đặt.
 - **Máy yếu:** cầu thủ ngoài khung hình không được vẽ và chỉ cập nhật động tác một phần ba số khung (`cull` trong `src/view.js`). Ở chế độ Tự động, mức đồ họa mà máy phải hạ xuống được nhớ trong một tuần. Chọn lại Tự động để máy đoán lại từ đầu.
 
@@ -121,5 +123,12 @@ Hai đoạn hát được làm nhòe thành tiếng vọng xa để không nghe 
 - Lối chơi: `STYLES` trong `src/tactics.js`.
 - Vai trò cầu thủ: `ROLES` trong `src/roles.js`. `w` là chỉ số tạo nên vai trò, `m` là sở thích từ -1 đến 1.
 - Mức trợ giúp theo độ khó: `HELP` và `EVEN` trong `src/assist.js`. Người chơi tắt được cả hai trong Cài đặt.
+
+- Sút: độ tản của cú sút theo khoảng cách ở `shoot` trong `src/match.js`, thủ môn đọc bóng xa ở `seen` trong `src/keeper.js`.
+- Tranh chấp: `src/duel.js`. `sturdy` là độ vững của một cầu thủ, `h` trong `grapple` là khả năng gỡ được bóng mỗi giây khi tì vào người, `fighting` và `hunting` giữ người đang tranh bóng không bị đổi. Máy chờ bao lâu mới ra chân: `wait` trong `engage` ở `src/brain.js`.
+
+`node tools/shots.mjs side=0 lv=0,1 kind=open` đặt sẵn tình huống rồi sút hàng trăm quả, in ra tỉ lệ vào theo khoảng cách. `kind=cross,corner` đo tạt và phạt góc, `side=1` đo lúc máy tấn công. Nên đo từng phần, đo tất cả mất vài phút.
+
+`node tools/duels.mjs sec=45 lv=0,1` cho người giả lập đá trọn trận, luôn đè nút tranh bóng, rồi in tỉ lệ đoạt bóng, bị đổi người giữa chừng, va chạm và phạm lỗi. Thêm `src=<thư mục>` để đo một bản khác của `src`.
 
 Sau khi chỉnh, chạy `node tools/bench.mjs new 60` để so với bản gốc (khoảng 3 phút).

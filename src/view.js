@@ -69,8 +69,8 @@ export class View {
   /** body weight: forward when setting off, back when braking, into the turn, and off balance for a moment after a knock */
   weigh(p, r, s, dt) {
     if (this.snap || r.sx === undefined) { r.sx = p.vx; r.sz = p.vz; r.tip = r.lean = r.jx = r.jz = 0; return; }
-    const e = 1 - Math.exp(-dt * 5), ax = (p.vx - r.sx) * 5, az = (p.vz - r.sz) * 5, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), up = !(p.act && p.act.root), fwd = ax * sy + az * cy, side = ax * cy - az * sy, k = Math.min(1, dt * 8), d = Math.exp(-dt * 5.5); r.sx += (p.vx - r.sx) * e; r.sz += (p.vz - r.sz) * e; r.jx *= d; r.jz *= d;
-    r.tip += ((up ? cl(fwd * .022, -.13, .16) + cl(r.jx * sy + r.jz * cy, -.3, .3) : 0) - r.tip) * k; r.lean += ((up ? cl(-side * .026, -.23, .23) - cl(r.jx * cy - r.jz * sy, -.3, .3) : 0) - r.lean) * k;
+    const lean = this.m.phase === 'play' && p.lean, jx = r.jx + (lean ? lean[0] * .17 : 0), jz = r.jz + (lean ? lean[1] * .17 : 0); const e = 1 - Math.exp(-dt * 5), ax = (p.vx - r.sx) * 5, az = (p.vz - r.sz) * 5, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), up = !(p.act && p.act.root), fwd = ax * sy + az * cy, side = ax * cy - az * sy, k = Math.min(1, dt * 8), d = Math.exp(-dt * 5.5); r.sx += (p.vx - r.sx) * e; r.sz += (p.vz - r.sz) * e; r.jx *= d; r.jz *= d;
+    r.tip += ((up ? cl(fwd * .022, -.13, .16) + cl(jx * sy + jz * cy, -.3, .3) : 0) - r.tip) * k; r.lean += ((up ? cl(-side * .026, -.23, .23) - cl(jx * cy - jz * sy, -.3, .3) : 0) - r.lean) * k;
     if (r.seen === false || dt <= 0) return; const a = p.act, g = p.x + sy * .2, h = p.z + cy * .2; if (a && a.type === 'slide') { if (a.t < .6 && s > 2.5 && Math.random() < dt * 75) this.turf(p.x + sy * .7, p.z + cy * .7, p.vx * .55, p.vz * .55, 2); } else if (a && a.type === 'dive') { if (a.t > .62 && r.fell !== a) { r.fell = a; this.turf(p.x, p.z + a.side * .8, 0, p.vz * .4, 9); } } else if (s > 3.2 && up && fwd * fwd + side * side > 190 && Math.random() < dt * 26) this.turf(g, h, p.vx * .35, p.vz * .35, 2);
   }
   /** a knock from (dx, dz), about .1 for a shoulder and .3 for a tackle */

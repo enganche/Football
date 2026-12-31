@@ -3,7 +3,7 @@
 import { PITCH } from './physics.js';
 const { hx: HX, goalHalf: GH } = PITCH;
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, hyp = (x, y) => Math.sqrt(x * x + y * y);
-const HELP = [1, .88, .72, .5, .35], EVEN = [1, .95, .8, .55, .35]; // by level
+const HELP = [1, .88, .78, .6, .35], EVEN = [1, .95, .86, .66, .35]; // by level
 
 export const Assist = {
   /** 0 none .. 1 most. Two humans against each other get the same, whatever the level */
@@ -31,7 +31,7 @@ export const Assist = {
       for (const s of T.seats) s.next = f; // drawn on the pitch: who comes next
       if (S && f && S.c.autoSwitch) {
         const a = S.a, b = this.ball, d = T.dir, h = this.help, since = this.t - (S.sw || 0); if (S.kid !== this.kickId) { S.kid = this.kickId; S.kt = this.t; } const moved = !o && this.t - S.kt < .8, past = !!o && (a.x - b.x) * d > 1.5 && o.vx * d < -1.5; // a pass has gone elsewhere, or he has been beaten
-        const busy = this.busy(S) && S.c.state && S.c.state.hold && S.c.state.hold.pass && hyp(a.x - b.x, a.z - b.z) < 3.5 && !past; // in a duel: never take the man away
+        const busy = this.busy(S) && S.c.state && S.c.state.hold && S.c.state.hold.pass && hyp(a.x - b.x, a.z - b.z) < 3.5 && !past || this.inFight(S) || this.hunting(S, .1); // in a duel: never take the man away
         const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); if (!busy && since > wait && m < this.worth(a) - gain) { this.setActive(T, f, S); const i = S.c.state; if (S.a === f && i) S.carry = { t: this.t, p: f, x: i.x, z: i.z, vx: f.vx, vz: f.vz }; }
       }
     } else for (const s of T.seats) s.next = null;
@@ -56,6 +56,6 @@ export const Assist = {
   shotPower(p, w) { const h = this.help, D = hyp(p.T.dir * HX - this.ball.x, this.ball.z), hi = D < 13 ? .62 : D < 20 ? .74 : .82, lo = D < 13 ? .16 : D < 20 ? .3 : .42; return w > hi ? lerp(w, hi, h * .85) : w < lo ? lerp(w, lo, h * .8) : w; },
   /** he lines up the tackle and goes when the ball comes within reach, for a third of a second after the button */
   lunge(p, i, mag, ux, uz, vm) {
-    const b = this.ball; if (i.press.shoot && this.help && !this.held) { const D = hyp(b.x + b.vx * .12 - p.x, b.z + b.vz * .12 - p.z); if (D > 1.45 && D < 3.6 && this.owner) { p.want = this.t + .22 + .18 * this.help; } else { p.want = 0; this.tackle(p, false); } return; } if (!(p.want > this.t)) return; const dx = b.x + b.vx * .12 - p.x, dz = b.z + b.vz * .12 - p.z, D = hyp(dx, dz) || 1; if (D < 1.4) { p.want = 0; this.tackle(p, false); return; } p.wx = dx / D * vm; p.wz = dz / D * vm; if (mag > .15) { p.wx = lerp(p.wx, ux * vm, .2); p.wz = lerp(p.wz, uz * vm, .2); } p.sprint = true;
+    const b = this.ball; if (i.press.shoot && this.help && !this.held) { const D = hyp(b.x + b.vx * .12 - p.x, b.z + b.vz * .12 - p.z); if (D > 1.45 && D < 6 && this.owner) { p.want = this.t + .22 + .18 * this.help + Math.max(0, D - 2.6) * .16; /* pressed early: he runs up first instead of kicking thin air */ } else { p.want = 0; this.tackle(p, false); } return; } if (!(p.want > this.t)) return; const dx = b.x + b.vx * .12 - p.x, dz = b.z + b.vz * .12 - p.z, D = hyp(dx, dz) || 1; if (D < 1.4) { p.want = 0; this.tackle(p, false); return; } p.wx = dx / D * vm; p.wz = dz / D * vm; if (mag > .15) { p.wx = lerp(p.wx, ux * vm, .2); p.wz = lerp(p.wz, uz * vm, .2); } p.sprint = true;
   },
 };

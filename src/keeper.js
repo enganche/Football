@@ -9,15 +9,18 @@ const wrap = (a) => a - 2 * PI * Math.round(a / (2 * PI)), yawOf = (x, z) => Mat
 export const Keeper = {
   gkSkill(p) { return ((p.info.gk - 60) / 30 + (p.tr.has('reflex') ? .12 : 0)) * (p.T.controller ? 1 : this.level.gk); },
 
+  /** 0 struck from close in .. 1 a ball on its way for a second or more: he reads it well and gets a firm hand to it. Headers are slow but come from close by, among bodies: no such luck */
+  seen(S) { return S && !S.pen && !S.head && S.fly ? cl((S.fly - .55) / .45, 0, 1) : 0; },
+
   // ------------------------------------------------------------ hands, body and feet on the ball
   keeperContact(p, d) {
     const b = this.ball, T = p.T, o = this.owner, a = p.act; if (p.lock > 0) return false; const lx = b.x * T.dir + HX, inBox = p.x * T.dir < -HX + 16.6 && Math.abs(p.z) < 20.2, bs = b.speed;
     if (o && o.T === T) { // a team-mate is walking the ball towards his own net: thank you, I'll have that
       if (o !== p && !a && d < 1.15 && b.y < .7 && hyp(lx, b.z) < 8 && !(o.act && o.act.type === 'kick') && this.homeward(o)) { o.lock = .6; this.owner = null; this.gain(p, true); return true; } return false; }
     if (a && a.type === 'dive') { // body capsule from hips to hands
-      const t = a.t, u = cl(t / .42, 0, 1), big = p.info.big || 1, hy = lerp(lerp(1.0, 1.15, u), lerp(1.0, .3, u), a.low), len = big * lerp(.4, 1.42, u) * (t > .75 ? .8 : 1), ex = p.x + a.ux * len, ez = p.z + a.uz * len, ey = t > .7 ? .3 : lerp(lerp(1.3, 1.95, u), lerp(1.2, .28, u), a.low), sx = p.x - a.ux * .3, sz = p.z - a.uz * .3, sy = t > .7 ? .25 : hy;
+      const t = a.t, u = cl(t / .42, 0, 1), big = p.info.big || 1, hy = lerp(lerp(1.0, 1.15, u), lerp(1.0, .3, u), a.low), len = big * lerp(.4, 1.42, u) * (t > .75 ? .8 : 1), ex = p.x + a.ux * len, ez = p.z + a.uz * len, ey = t > .7 ? .3 : lerp(lerp(1.3, 1.95, u), lerp(1.2, .28, u), a.low) + (a.up || 0) * u, sx = p.x - a.ux * .3, sz = p.z - a.uz * .3, sy = t > .7 ? .25 : hy;
       const vx = ex - sx, vy = ey - sy, vz = ez - sz, L = vx * vx + vy * vy + vz * vz, q = cl(((b.x - sx) * vx + (b.y - sy) * vy + (b.z - sz) * vz) / L, 0, 1), dd = hyp(b.x - sx - vx * q, b.y - sy - vy * q, b.z - sz - vz * q);
-      if (dd < .20 + R + .06 * this.gkSkill(p) + (a.smother ? .12 : 0) && !a.saved) { a.saved = true; if (this.shot && !this.shot.pen && !a.smother && rand() < cl((bs - 15) * .022 + (q - .62) * 1.15 + (q > .8 && b.y > 1.5 ? .12 : 0) - this.gkSkill(p) * .20 - (a.spread ? .22 : 0), 0, .82)) return false; this.save(p, q, a.side, bs); return true; } return false;
+      if (dd < .20 + R + .06 * this.gkSkill(p) + (a.smother ? .12 : 0) && !a.saved) { a.saved = true; if (this.shot && !this.shot.pen && !a.smother && rand() < cl((bs - 15) * .022 + (q - .62) * 1.15 + (q > .8 && b.y > 1.5 ? .12 : 0) - this.gkSkill(p) * .20 - (a.spread ? .22 : 0), 0, .82) * (1 - .8 * this.seen(this.shot))) return false; this.save(p, q, a.side, bs); return true; } return false;
     }
     if (this.lastTouch && this.lastTouch.T === T && !this.shot && b.y < .6 && this.passFrom) { if (d < .95) { this.gain(p, true); return true; } return false; } // a back pass is played with the feet
     const front = (b.x - p.x) * Math.sin(p.yaw) + (b.z - p.z) * Math.cos(p.yaw), rch = a && a.type === 'catch' ? .85 : .66; if (d < rch && b.y < (a && a.type === 'catch' ? 2.75 : 2.1) && (front > -.2 || d < .45)) {
@@ -63,10 +66,10 @@ export const Keeper = {
     const wide = G ? Math.abs(G.z) : 99, high = G ? G.y : 9, on = wide < GH + 1 && high < GT + .6; if (!on && !(S && S.pen)) return false;
     if (S && S.set === undefined) S.set = !S.pen && (S.head || S.t - (p.setT ?? -9) < .2); /* he has watched the cross all the way */ const big = !!(S && S.set);
     if (S && this.t - S.t < (S.pen ? .03 : big ? .165 - sk * .075 : .23 - sk * .06)) { p.stance = 'gkset'; p.wx = p.wz = 0; p.face = yawOf(d, 0); return true; }
-    const now = this.t - this.kickT, tt = Math.max(0, hit.t - age), dz = hit.z - p.z + (S ? cl(tt * 2.4, .3, 1) * (S.dec ?? (S.dec = gauss() * (.42 - sk * .12) * (this.level.gk < 1 && !T.controller ? 1.5 : 1))) : 0); p.face = yawOf(d, 0); p.stance = 'gkset';
+    const now = this.t - this.kickT, tt = Math.max(0, hit.t - age); if (S && !S.fly) S.fly = this.t - S.t + tt; const dz = hit.z - p.z + (S ? cl(tt * 2.4, .3, 1) * (1 - .7 * this.seen(S)) * (S.dec ?? (S.dec = gauss() * (.42 - sk * .12) * (this.level.gk < 1 && !T.controller ? 1.5 : 1))) : 0); p.face = yawOf(d, 0); p.stance = 'gkset';
     if (S && S.pen) { this.penDive(p, hit, dz, tt); return true; }
-    if (Math.abs(dz) < .75) { p.wx = 0; p.wz = cl(dz * 5, -4, 4); if (tt < .2 || tt < .34 && Math.abs(dz) < .4) this.catchAt(p, hit.y); return true; }
-    if (tt < .47) { this.dive(p, cl(dz, -3.3, 3.3), hit.y, tt, 1, big); return true; } // beaten or not, he goes for it
+    if (Math.abs(dz) < .75 + .55 * this.seen(S)) { /* time to step across and take it standing or jumping, not diving under it */ p.wx = 0; p.wz = cl(dz * 5, -4, 4); if (tt < .2 || tt < .34 && Math.abs(dz) < .4) this.catchAt(p, hit.y); return true; }
+    if (tt < .47) { this.dive(p, cl(dz, -3.3, 3.3), hit.y, tt, 1, big); p.act.up = this.seen(S) * cl(hit.y - 1.9, 0, .32); return true; } // beaten or not, he goes for it
     p.wx = 0; p.wz = Math.sign(dz) * Math.min(4.6, Math.abs(dz) * 4); return true;
   },
   penDive(p, hit, dz, tt) {
