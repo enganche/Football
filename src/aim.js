@@ -37,7 +37,7 @@ export const Aim = {
     return B;
   },
   /** how long the other side needs to see where such a ball is going */
-  slow(T) { return T.controller ? .1 + .16 * this.help * (1 - .5 * this.level.read) : .05; },
+  slow(T) { return T.controller ? .1 + .3 * this.help * (1 - .6 * this.level.read) : .05; },
   /** out wide near their line with the stick not pointing away from the middle: a high ball from here is a cross */
   crossing(p, dir) { const b = this.ball; return Math.abs(b.z) > 13 && Math.abs(p.T.dir * HX - b.x) < 30 && dir[1] * -Math.sign(b.z) > -.2; },
   // a button pressed too early is not lost: it waits for the ball, longest when the ball was already on its way to him

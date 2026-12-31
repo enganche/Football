@@ -41,7 +41,8 @@ export const Keeper = {
   },
   fling(p, ux, uz, yaw, v, low, t, quick = .26) { // facing +x, the keeper's left is -z
     const left = ux * Math.cos(yaw) - uz * Math.sin(yaw) > 0, st = Math.max(0, .42 - Math.max(quick, t)); this.anim(p, left ? 'diveHigh' : 'diveHighM', { low, start: st, in: .05 }); this.emit('dive');
-    p.act = { type: 'dive', t: st, dur: 1.75, root: true, side: uz ? Math.sign(uz) : 1, ux, uz, low, yaw, tick: (a, dt) => { const k = a.t < .6 ? v : v * Math.max(0, 1 - (a.t - .6) * 3), along = p.vx * ux + p.vz * uz, ox = (p.vx - ux * along) * .9, oz = (p.vz - uz * along) * .9; p.vx = ux * k + ox; p.vz = uz * k + oz; } };
+    const down = Math.max(lerp(.62, .44, low), Math.min(.72, st + t + .05)); /* once his body is on the grass it stops him within a couple of feet */
+    p.act = { type: 'dive', t: st, dur: 1.75, root: true, side: uz ? Math.sign(uz) : 1, ux, uz, low, yaw, tick: (a, dt) => { const k = a.t < down ? v : Math.max(0, v - 17 * (a.t - down)), along = p.vx * ux + p.vz * uz, ox = (p.vx - ux * along) * .9, oz = (p.vz - uz * along) * .9; p.vx = ux * k + ox; p.vz = uz * k + oz; } };
   },
   catchAt(p, y, dur = .55) { const d = p.T.dir; this.anim(p, y > 1.55 ? 'catchHigh' : y > .7 ? 'catchMid' : 'catchLow', { in: .05 }); p.act = { type: 'catch', t: 0, dur, yaw: yawOf(d, 0), tick: (a) => { p.y = y > 1.9 ? Math.sin(cl(a.t / (dur - .05), 0, 1) * PI) * .45 : 0; } }; },
 

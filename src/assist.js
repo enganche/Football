@@ -3,12 +3,12 @@
 import { PITCH } from './physics.js';
 const { hx: HX, goalHalf: GH } = PITCH;
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, hyp = (x, y) => Math.sqrt(x * x + y * y);
-const HELP = [1, .8, .55, .35], EVEN = [1, .9, .65, .35];
+const HELP = [1, .88, .72, .5, .35], EVEN = [1, .95, .8, .55, .35]; // by level
 
 export const Assist = {
   /** 0 none .. 1 most. Two humans against each other get the same, whatever the level */
   setAssist(o) {
-    const A = this.teams.map((T) => T.seats.length > 0), l = cl(o.level ?? 1, 0, 3); this.duel = A[0] && A[1]; this.help = o.assist === false ? 0 : this.duel ? .5 : HELP[l]; this.even = o.balance === false || this.duel || !(A[0] || A[1]) || o.training ? 0 : EVEN[l]; this.flow = 0; this.surge = 0;
+    const A = this.teams.map((T) => T.seats.length > 0), l = cl(o.level ?? 1, 0, HELP.length - 1); this.duel = A[0] && A[1]; this.help = o.assist === false ? 0 : this.duel ? .5 : HELP[l]; this.even = o.balance === false || this.duel || !(A[0] || A[1]) || o.training ? 0 : EVEN[l]; this.flow = 0; this.surge = 0;
   },
   /** -1 the human is cruising .. 1 the human is under the cosh. Follows the score and the recent chances, slowly */
   direct(dt) {
@@ -25,7 +25,7 @@ export const Assist = {
   },
   autoSwitch(T, L, o, att) {
     for (const s of T.seats) if (s.a && s.a.k === 0 && !T.lock && o !== s.a && this.held !== s.a && this.target !== s.a) { const q = T.chasers.find((p) => !this.isUser(p)); if (q) this.setActive(T, q, s); } // the keeper has played it away
-    if (!att && !this.held && !T.lock) {
+    if ((!att || !o && !this.target) && !this.held && !T.lock) {
       let f = null, m = 1e9; for (const p of L) { if (this.isUser(p)) continue; const s = this.worth(p); if (s < m) { m = s; f = p; } } let S = null;
       for (const s of T.seats) { if (!s.a || s.a.off || s.a.k === 0) { if (f) { s.a = null; this.setActive(T, f, s); } S = null; break; } if (!S || this.worth(s.a) > this.worth(S.a)) S = s; }
       for (const s of T.seats) s.next = f; // drawn on the pitch: who comes next
@@ -38,10 +38,19 @@ export const Assist = {
     if (!o && this.target && this.target.T === T && this.target.k && !this.isUser(this.target)) this.setActive(T, this.target, T.seats.includes(this.passSeat) ? this.passSeat : null);
   },
 
+  /** a loose ball he can get to: he goes for it, whatever the stick already says about afterwards. A stick held away from it for a good while calls him off, and so does a mate who is clearly nearer */
+  chase(p, S, i, it, ux, uz, mag, vm, dt) {
+    const b = this.ball, T = p.T, dx = it.x - p.x, dz = it.z - p.z, D = hyp(dx, dz) || 1, bd = hyp(b.x - p.x, b.z - p.z), al = mag > .15 ? (dx * ux + dz * uz) / D : 1, press = !!i.hold.pass; if (S.lk !== this.kickId) { S.lk = this.kickId; S.away = 0; }
+    let mate = 9, foe = 9; for (const q of T.players) if (q !== p && !q.off && q.k && q.eta < mate) mate = q.eta; for (const q of this.opp(T).players) if (!q.off && q.k && q.eta < foe) foe = q.eta; S.away = al < -.2 && !press ? S.away + dt : Math.max(0, S.away - dt * 2);
+    const his = press || p.eta < mate + .35 && foe > p.eta - .7 && S.away < (bd < 4 ? 1.3 : .9);
+    if (his && (bd < 10 || al > .1)) { if (b.y < .8 && bd < 2.6) return this.pounce(p); const v = Math.min(vm, D * 5); p.wx = dx / D * v; p.wz = dz / D * v; p.sprint = v > vm * .8; return; }
+    if (al > .1) { const k = mag > .15 ? .55 + .35 * al : 0, v = Math.min(vm, D * 5); p.wx = lerp(p.wx, dx / D * v, k); p.wz = lerp(p.wz, dz / D * v, k); }
+  },
+
   // ------------------------------------------------------------ finishing and passing
   /** the side of the goal with more of it showing, past the keeper and the bodies in the way */
   openCorner(p, want = 0) {
-    const d = p.T.dir, gx = d * HX, b = this.ball, O = this.opp(p.T).players; let best = 0, bs = -9; for (const a of [-.88, -.72, -.5, .5, .72, .88]) { const z = a * GH, D = hyp(gx - b.x, z - b.z) || 1, ux = (gx - b.x) / D, uz = (z - b.z) / D; let s = Math.abs(a) * .3 - (Math.abs(a) > .8 ? .1 : 0) + want * a * .6; for (const o of O) { if (o.off) continue; const rx = o.x - b.x, rz = o.z - b.z, l = rx * ux + rz * uz; if (l < .4 || l > D + 1) continue; const e = Math.abs(rx * uz - rz * ux), r = o.k ? .75 : 2.6; if (e < r) s -= (1 - e / r) * (o.k ? .7 : 1); } if (s > bs) { bs = s; best = a; } } return best;
+    const d = p.T.dir, gx = d * HX, b = this.ball, O = this.opp(p.T).players; const calm = p.T.controller && this.help > .4 && hyp(gx - b.x, b.z) < 19; let best = 0, bs = -9; for (const a of calm ? [-.86, -.74, -.56, .56, .74, .86] : [-.88, -.72, -.5, .5, .72, .88]) { const z = a * GH, D = hyp(gx - b.x, z - b.z) || 1, ux = (gx - b.x) / D, uz = (z - b.z) / D; let s = Math.abs(a) * .3 - (!calm && Math.abs(a) > .8 ? .1 : 0) + want * a * .6; for (const o of O) { if (o.off) continue; const rx = o.x - b.x, rz = o.z - b.z, l = rx * ux + rz * uz; if (l < .4 || l > D + 1) continue; const e = Math.abs(rx * uz - rz * ux), r = o.k ? .75 : 2.6; if (e < r) s -= (1 - e / r) * (o.k ? .7 : 1); } if (s > bs) { bs = s; best = a; } } return best;
   },
   /** a press held a little too long or too short still gives a sensible shot from that distance */
   shotPower(p, w) { const h = this.help, D = hyp(p.T.dir * HX - this.ball.x, this.ball.z), hi = D < 13 ? .62 : D < 20 ? .74 : .82, lo = D < 13 ? .16 : D < 20 ? .3 : .42; return w > hi ? lerp(w, hi, h * .85) : w < lo ? lerp(w, lo, h * .8) : w; },

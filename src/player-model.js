@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { kitImg } from './art.js';
 import { retire } from './shaders.js';
+import { plant, stepping } from './footing.js'; import { sculpt } from './physique.js';
 
 let DATA = null, ANIM = null;
 export const BONE = {};
@@ -15,7 +16,7 @@ export async function loadPlayerAssets(onProgress) {
     const t = await r.text(); onProgress && onProgress(t.length); return JSON.parse(t);
   }));
   DATA = m; NB = m.bones.length; PARENT = m.parent; REST = m.pos;
-  m.bones.forEach((b, i) => { BONE[b] = i; });
+  m.bones.forEach((b, i) => { BONE[b] = i; }); LEGS.length = 0; LEGS.push([BONE.thighL, BONE.shinL, BONE.footL], [BONE.thighR, BONE.shinR, BONE.footR]);
   ANIM = {};
   for (const k in a) {
     const c = a[k], q = b64(c.q, Int16Array), h = b64(c.h, Int16Array);
@@ -24,6 +25,7 @@ export async function loadPlayerAssets(onProgress) {
     for (let i = 0; i < h.length; i++) H[i] = h[i] / 10000;
     ANIM[k] = { ...c, Q, H, q: null, h: null };
   }
+  ease(ANIM); // waiting players stand up
   // mirrored copies for left-footed actions and dives to the other side
   const sw = m.bones.map((b) => { const e = b.slice(-1); const n = b.slice(0, -1); const o = n + (e === 'L' ? 'R' : 'L'); return (e === 'L' || e === 'R') && o in BONE ? BONE[o] : BONE[b]; });
   for (const k of ['shoot', 'pass', 'lob', 'tackle', 'trap', 'slide', 'diveHigh', 'diveLow']) {
@@ -36,6 +38,11 @@ export async function loadPlayerAssets(onProgress) {
     ANIM[k + 'M'] = { ...c, Q, H, foot: c.foot && [-c.foot[0], c.foot[1], c.foot[2]] };
   }
   return ANIM;
+}
+/** waiting is not a crouch: half the way to an upright stand, and arms that hang by the body instead of away from it */
+function ease(A) {
+  const I = A.idle, S = A.h_stand; for (let f = 0; f < I.n; f++) { const g = Math.min(S.n - 1, Math.round(f / I.n * (S.n - 1))); for (let b = 0; b < NB; b++) { const o = (f * NB + b) * 4, e = (g * NB + b) * 4; let d = 0, l = 0; for (let j = 0; j < 4; j++) d += I.Q[o + j] * S.Q[e + j]; d = d < 0 ? -1 : 1; for (let j = 0; j < 4; j++) { I.Q[o + j] += S.Q[e + j] * d; l += I.Q[o + j] ** 2; } l = 1 / Math.sqrt(l); for (let j = 0; j < 4; j++) I.Q[o + j] *= l; } for (let k = 0; k < 3; k++) I.H[f * 3 + k] += (S.H[g * 3 + k] - I.H[f * 3 + k]) * .5; }
+  for (const [c, a] of [[I, .13], [S, .13], [A.walk, .10]]) for (const [b, s] of [[BONE.armL, -1], [BONE.armR, 1]]) { const z = Math.sin(s * a / 2), w = Math.cos(a / 2); for (let f = 0; f < c.n; f++) { const o = (f * NB + b) * 4, Q = c.Q, x0 = Q[o], y0 = Q[o + 1], z0 = Q[o + 2], w0 = Q[o + 3]; Q[o] = w * x0 - z * y0; Q[o + 1] = w * y0 + z * x0; Q[o + 2] = w * z0 + z * w0; Q[o + 3] = w * w0 - z * z0; } }
 }
 export const clips = () => ANIM;
 export const HAIR = ['crop', 'quiff', 'curly', 'afro', 'long', 'buzz', 'bald'];
@@ -56,7 +63,7 @@ function shape(P, N, i, f, b) {
 }
 /** everything but the outline is the same for all faces and builds, so it is unpacked once and shared, on the graphics card too */
 function base(lod, hair) {
-  const key = lod + hair; if (geoCache[key]) return geoCache[key]; const L = DATA[lod], parts = [L.d || (L.d = decode(L.body))]; if (L.hair[hair]) parts.push(decode(L.hair[hair]));
+  const key = lod + hair; if (geoCache[key]) return geoCache[key]; const L = DATA[lod], parts = [L.d || (L.d = sculpt(decode(L.body), BONE.hips, [BONE.thighL, BONE.thighR]))]; if (L.hair[hair]) parts.push(decode(L.hair[hair]));
   const N = parts.reduce((s, q) => s + q.n, 0), T = parts.reduce((s, q) => s + q.f.length, 0);
   const P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), U = new Float32Array(N * 2), I = new Uint8Array(N * 4), W = new Float32Array(N * 4), C = new Float32Array(N * 3), F = new Uint16Array(T);
   let o = 0, fo = 0;
@@ -123,7 +130,7 @@ export function paintPlayer(o, size = 1024) {
   { const g = c.createLinearGradient(0, 600, 0, 860); g.addColorStop(0, 'rgba(0,0,0,.06)'); g.addColorStop(.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(120,30,10,.14)'); c.fillStyle = g; c.fillRect(0, 600, 260, 262); }
   if (o.longSleeve) { c.fillStyle = k.sleeve || k.a; c.fillRect(0, 600, 260, 172); c.fillStyle = k.trim; c.fillRect(0, 766, 260, 10); }
   if (o.gloves) { c.fillStyle = o.gloves; c.fillRect(0, 774, 260, 90); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 782, 260, 4); }
-  if (o.armband) { c.fillStyle = '#ffd23f'; c.fillRect(0, 672, 260, 18); }
+  if (o.armband) { c.fillStyle = '#ffd23f'; c.fillRect(0, 692, 260, 20); }
   // legs, socks
   c.fillStyle = skin; c.fillRect(256, 600, 130, 170); for (const [x, y, rx, ry, a] of [[321, 706, 26, 20, .16], [321, 690, 16, 9, .10], [321, 640, 40, 60, .05]]) { c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(120,34,16,${a})`); g.addColorStop(1, 'rgba(120,34,16,0)'); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); }
   // boots
@@ -177,6 +184,7 @@ function nl(Q, d, S, a, b, t) { // blended sample of one bone
   x += (X - x) * t; y += (Y - y) * t; z += (Z - z) * t; w += (W - w) * t; const l = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
   Q[d] = x * l; Q[d + 1] = y * l; Q[d + 2] = z * l; Q[d + 3] = w * l;
 }
+const LEGS = [];
 const GAIT = ['walk', 'jog', 'run', 'sprint'], PACE = [1.4, 3.2, 5.2, 7.6];
 export class Rig {
   constructor(opts) {
@@ -203,16 +211,16 @@ export class Rig {
   stop() { if (this.act) this.act.hold = false, this.act.t = Math.max(this.act.t, this.act.c.dur - this.act.out); }
   /** m: {speed, moveYaw relative to facing, stance, lean} */
   update(dt, m) {
-    const A = ANIM, v = m.speed; let rel = m.rel || 0, back = 1;
+    const A = ANIM, v = m.speed, still = m.stance || 'idle', low = still === 'gkset' || still === 'jockey', way = m.rel || 0, sw = still[1] === '_' ? 0 : stepping(v, way, low); let rel = way, back = 1;
     if (Math.abs(rel) > 2.0) { rel = rel > 0 ? rel - Math.PI : rel + Math.PI; back = -1; }
-    rel = Math.max(-1.25, Math.min(1.25, rel)); this.legYaw += (rel * Math.min(1, v) - this.legYaw) * Math.min(1, dt * 12);
+    rel = Math.max(-1.4, Math.min(1.4, rel)); this.legYaw += (rel * Math.min(1, v) * (1 - sw) - this.legYaw) * Math.min(1, dt * 12);
     // locomotion: two neighbouring gaits share one phase
     const G = PACE;
     let i = 0; while (i < 2 && v > G[i + 1]) i++; const u = Math.max(0, Math.min(1, (v - G[i]) / (G[i + 1] - G[i])));
     const c0 = A[GAIT[i]], c1 = A[GAIT[i + 1]], stride = c0.speed * c0.dur * (1 - u) + c1.speed * c1.dur * u;
     const base = v < 1.4 ? Math.max(.55, v / 1.4) * (1 / c0.dur) * .95 : v / stride * (1 + Math.max(0, v - 5) * .03); this.phase = (this.phase + back * dt * base + 1) % 1;
     this.sample(c0, this.phase * c0.dur, this.P, this.H); this.sample(c1, this.phase * c1.dur, this.T, this.TH); this.mixIn(this.T, this.TH, u);
-    const still = m.stance || 'idle'; this.idleT += dt; const iw = 1 - Math.min(1, Math.max(0, (v - .15) / (still === 'idle' ? .9 : 1.6)));
+    this.idleT += dt; const iw = Math.max(sw, 1 - Math.min(1, Math.max(0, (v - .15) / (still === 'idle' ? .9 : 1.6))));
     if (iw > 0) { this.sample(A[still], this.idleT, this.T, this.TH); this.mixIn(this.T, this.TH, iw); }
     if (still !== 'idle' && v < 4.5 && iw < 1) { this.sample(A[still], this.idleT, this.T, this.TH); this.mixIn(this.T, null, .7 * (1 - iw), UPPER()); this.H[1] -= .05 * (1 - iw); }
     if (m.over) { this.over = m.over; this.overW = Math.min(1, this.overW + dt * 6); } else this.overW = Math.max(0, this.overW - dt * 6);
@@ -232,7 +240,10 @@ export class Rig {
     for (let b = 0; b < NB; b++) B[b].quaternion.set(P[b * 4], P[b * 4 + 1], P[b * 4 + 2], P[b * 4 + 3]);
     if (Math.abs(lw) > .01) { _q.setFromAxisAngle(_v.set(0, 1, 0), lw); B[0].quaternion.premultiply(_q); _q.setFromAxisAngle(_v, -lw * .5); B[1].quaternion.premultiply(_q); B[2].quaternion.premultiply(_q); }
     if (m.look !== undefined) { const L = Math.max(-1.0, Math.min(1.0, m.look)) * (1 - aw * .8); this.headYaw += (L - this.headYaw) * Math.min(1, dt * 7); _q.setFromAxisAngle(_v.set(0, 1, 0), this.headYaw * .5); B[3].quaternion.premultiply(_q); B[4].quaternion.premultiply(_q); }
-    const r = REST[0]; B[0].position.set(r[0] + this.H[0] * (1 - 0), r[1] + this.H[1], r[2] + this.H[2] * (still[1] === '_' ? 1 : aw));
+    const r = REST[0]; B[0].position.set(r[0] + this.H[0], r[1] + this.H[1], r[2] + this.H[2] * (still[1] === '_' ? 1 : aw));
+    // slow feet are planted one at a time; anything acted out with the legs has them to itself
+    const act = this.act, on = sw * (act && !act.mask && !/^catch/.test(act.name) ? 1 - Math.min(1, aw * 1.5) : 1); let dx = 0, dz = 0, da = 0, jump = !this.at; const k = 1 / (this.scale || 1); if (m.x !== undefined) { const p = this.at || (this.at = { x: m.x, z: m.z, a: m.yaw }), gx = m.x - p.x, gz = m.z - p.z, c = Math.cos(p.a), s = Math.sin(p.a); jump = jump || Math.abs(gx) + Math.abs(gz) > 1.2; dx = (gx * c - gz * s) * k; dz = (gx * s + gz * c) * k; da = m.yaw - p.a; da -= 2 * Math.PI * Math.round(da / (2 * Math.PI)); p.x = m.x; p.z = m.z; p.a = m.yaw; } else { jump = false; dx = Math.sin(way) * v * dt * k; dz = Math.cos(way) * v * dt * k; }
+    if (on > .02) { if (jump || !this.stepped) this.feet = null; this.stepped = true; if (v > .3) B[0].position.y -= Math.min(.035, v * .025) * on; plant(this, LEGS, dt, dx, dz, da, Math.sin(way) * v * k, Math.cos(way) * v * k, on); } else this.stepped = false;
   }
   /** copy bone pose for replays: root(6) + hips(3) + quats */
   write(buf, o) { const r = this.root; buf[o++] = r.position.x; buf[o++] = r.position.y; buf[o++] = r.position.z; buf[o++] = r.rotation.y; buf[o++] = r.rotation.z; buf[o++] = r.rotation.x; const h = this.bones[0].position; buf[o++] = h.x; buf[o++] = h.y; buf[o++] = h.z; for (const b of this.bones) { const q = b.quaternion; buf[o++] = q.x; buf[o++] = q.y; buf[o++] = q.z; buf[o++] = q.w; } }

@@ -32,7 +32,7 @@ export class Intro {
   /** the tunes are written while the loading screen is still up */
   tunes() { const full = this.o.level > 1; Music.ready(this.pack.tune, this.comp || 'own', full ? 8.4 : 5); if (full && this.anthem) for (const T of this.side) Music.ready('anthem', T.src.id, 7.4); }
   brief() { return [this.title(3.2), this.kick(2.2)]; }
-  full() { const fin = this.o.fx.final, L = [this.title(3.7), this.walk(this.anthem ? 4 : 4.8)]; if (fin) L.push(this.cup(2.8)); if (this.anthem) L.push(...this.sing(1), ...this.sing(0)); else L.push(this.lines(4.2)); L.push(this.sheet(0, 4.1), this.sheet(1, 4.1), this.kick(2.4)); return L; }
+  full() { const fin = this.o.fx.final, L = [this.title(3.7), this.walk(this.anthem ? 4 : 4.8)]; if (fin) L.push(this.cup(2.8)); if (this.anthem) L.push(...this.sing(1), ...this.sing(0)); else L.push(this.lines(8.4)); L.push(this.sheet(0, 4.1), this.sheet(1, 4.1), this.kick(2.4)); return L; }
 
   // ---- what stands on the grass: a gate, a mat or two flags, the trophy on the day of the final
   build() {
@@ -59,12 +59,12 @@ export class Intro {
   }
   cup(d) { return { d, tag: 'cup', on: () => { this.hide(); this.card(this.strap(COMPS[this.comp].prize, [this.o.fx.stage || COMPS[this.comp].kind])); }, pose: (dt, u, t) => { this.lineUp(1, dt); if (this.cupMesh) this.cupMesh.rotation.y = .5 + t * .28; }, cam: (u) => [[lerp(.85, .35, u), lerp(1.28, 1.42, u), 19.6 + lerp(1.9, 1.62, u)], [0, 1.34, 19.6], 34], near: false, low: 1 }; }
   /** along the row, home side first */
-  lines(d) { return { d, tag: 'lines', on: () => { this.hide(); this.card(this.comp ? this.strap(COMPS[this.comp].slogans[1] || '', []) : this.strap(ground(this.o.ground).city, [ground(this.o.ground).name])); }, pose: (dt) => this.lineUp(1, dt), cam: (u) => { const k = ease(u); return [[lerp(-9.6, 8.4, k), 1.62, LINE + 3.5], [lerp(-7.4, 6.4, k), 1.38, LINE], 33]; }, near: false }; }
+  lines(d) { return { d, tag: 'lines', on: () => { this.hide(); this.card(this.comp ? this.strap(COMPS[this.comp].slogans[1] || '', []) : this.strap(ground(this.o.ground).city, [ground(this.o.ground).name])); }, pose: (dt) => this.lineUp(1, dt), cam: (u) => { const k = ease(u) * .3 + u * .7; return [[lerp(-7.6, 6.9, k), 1.68, LINE + 4.4], [lerp(-6, 5.6, k), 1.3, LINE], 36]; }, near: false }; } /* a walking pace, time to look at each of them */
   /** one anthem: first the whole side behind its flag, then face after face */
   sing(i) {
     const T = this.side[i].src, s = i ? 1 : -1, all = this.row[i].length; return [
       { d: 2.4, tag: 'flag', on: () => { this.hide(); this.card(this.hymn(T)); Music.anthem(T.id, 7.4); this.crowd = 1.05; }, pose: (dt) => this.lineUp(1, dt, i), cam: (u) => [[s * lerp(13.5, 11.5, u), lerp(3.1, 2.5, u), LINE + 9.5], [s * 5.2, .95, LINE - 3.5], 40], near: false },
-      { d: 5, tag: 'sing', on: () => {}, pose: (dt) => this.lineUp(1, dt, i), cam: (u) => { const k = ease(u) * .5 + u * .5, x = s * (1.75 + lerp(0, (all - 1) * GAP, k)); return [[x + s * .55, 1.66, LINE + (this.tall ? 3.3 : 2.45)], [x, this.tall ? 1.4 : 1.57, LINE], 27]; }, near: false }];
+      { d: 5, tag: 'sing', on: () => {}, pose: (dt) => this.lineUp(1, dt, i), cam: (u) => { const k = ease(u) * .5 + u * .5, x = s * (1.75 + lerp(0, (all - 1) * GAP * .62, k)); return [[x + s * .55, 1.66, LINE + (this.tall ? 3.3 : 2.45)], [x, this.tall ? 1.4 : 1.57, LINE], 27]; }, near: false }];
   }
   sheet(i, d) {
     const q = this.star[i], s = i ? 1 : -1; return { d, tag: 'sheet', on: () => { this.hide(); this.card(this.sheetCard(i)); if (i === 0) this.crowd = .7; q.r.reset(); this.posed = 0; }, pose: (dt, u, t) => { this.others(q.r); if (!this.posed && t > .9) { this.posed = 1; q.r.play(['h_clap', 'h_badge', 'h_call'][q.p.info.number % 3], q.p.info.number % 3 ? { right: 1, in: .3, out: .4 } : { upper: 1, in: .3, out: .4 }); } this.put(q.r, 0, -6, s * -.32 + Math.sin(t * .6) * .05, 0, dt, q.p.info.number % 2 ? 'h_cross' : 'h_hips', s * .2); },

@@ -60,9 +60,9 @@ export class View {
     this.bp.x = mixp(pb.x, b.x); this.bp.y = mixp(pb.y, b.y); this.bp.z = mixp(pb.z, b.z);
     for (const [p, r] of this.rigs) {
       no++; r.out = p.off; if (p.off) { r.root.visible = false; p.anims.length = 0; continue; } r.root.visible = true; if (r.info !== p.info && !fresh++) { this.addRig(p, this.o.quality.tex); continue; } /* substitutes are painted one a frame */
-      for (const [n, o] of p.anims) r.play(n, o); p.anims.length = 0; const s = Math.sqrt(p.vx * p.vx + p.vz * p.vz), mv = s > .2 ? Math.atan2(p.vx, p.vz) : p.yaw; let rel = Math.atan2(Math.sin(mv - p.yaw), Math.cos(mv - p.yaw)); const lk = Math.atan2(b.x - p.x, b.z - p.z) - p.yaw; if (p.act && p.act.root) rel = 0;
-      if (anim) { r.lag = (r.lag || 0) + dt; if (r.seen !== false || (this.fn + no) % 3 === 0) { /* outside the picture every third frame is enough */ const q = _pose; q.speed = p.act && p.act.root && p.act.type !== 'skill' ? 0 : s; q.rel = rel; q.stance = p.stance === 'hold' ? 'idle' : p.stance; q.over = p.over; q.look = Math.atan2(Math.sin(lk), Math.cos(lk)); r.update(r.lag, q); r.lag = 0; } }
-      let dy = p.yaw - (r.pyaw ?? p.yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.weigh(p, r, s, dt); r.root.position.set(mixp(r.px, p.x), p.y, mixp(r.pz, p.z)); r.root.rotation.set(r.tip, (r.pyaw ?? p.yaw) + dy * alpha, r.lean);
+      for (const [n, o] of p.anims) r.play(n, o); p.anims.length = 0; let dy = p.yaw - (r.pyaw ?? p.yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const X = mixp(r.px, p.x), Z = mixp(r.pz, p.z), Y = (r.pyaw ?? p.yaw) + dy * alpha, s = Math.sqrt(p.vx * p.vx + p.vz * p.vz), mv = s > .2 ? Math.atan2(p.vx, p.vz) : p.yaw; let rel = Math.atan2(Math.sin(mv - p.yaw), Math.cos(mv - p.yaw)); const lk = Math.atan2(b.x - p.x, b.z - p.z) - p.yaw; if (p.act && p.act.root) rel = 0;
+      if (anim) { r.lag = (r.lag || 0) + dt; if (r.seen !== false || (this.fn + no) % 3 === 0) { /* outside the picture every third frame is enough */ const q = _pose; q.speed = p.act && p.act.root && p.act.type !== 'skill' ? 0 : s; q.rel = rel; q.stance = p.stance === 'hold' ? 'idle' : p.stance; q.over = p.over; q.look = Math.atan2(Math.sin(lk), Math.cos(lk)); q.x = X; q.z = Z; q.yaw = Y; r.update(r.lag, q); q.x = undefined; r.lag = 0; } }
+      this.weigh(p, r, s, dt); r.root.position.set(X, p.y, Z); r.root.rotation.set(r.tip, Y, r.lean);
     }
     this.updateOfficials(dt); this.ballMesh(this.bp, dt, b.wx, b.wy, b.wz); this.st.updateNets(dt, b); this.markers(); this.record(dt); this.camera(dt); this.finish(dt);
   }

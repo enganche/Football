@@ -19,4 +19,4 @@ export function judge(s, m) { const [A, B] = m.teams, w = m.winner(), ga = B.sco
 
 /** Shootout ladder: every rung a stronger club, every fourth keeper a giant. */
 const ORDER = TEAMS.slice().sort((a, b) => a.ovr - b.ovr).map((t) => t.id);
-export function rung(n) { const id = ORDER[(n - 1) % 16], boss = n % 4 === 0, t = TEAMS.find((x) => x.id === id), g = { ...t.squad[0] }; g.gk = Math.min(99, 60 + n * 2.6 + (boss ? 6 : 0)); if (boss) { g.big = 1.12 + Math.min(.26, n * .012); g.name = ['Khổng Lồ', 'Bức Tường', 'Người Nhện', 'Lão Tướng'][(n / 4 - 1) % 4]; } return { id, boss, src: { ...t, squad: [g, ...t.squad.slice(1)] }, level: Math.min(3, Math.floor(n / 5)) }; }
+export function rung(n) { const id = ORDER[(n - 1) % 16], boss = n % 4 === 0, t = TEAMS.find((x) => x.id === id), g = { ...t.squad[0] }; g.gk = Math.min(99, 60 + n * 2.6 + (boss ? 6 : 0)); if (boss) { g.big = 1.12 + Math.min(.26, n * .012); g.name = ['Khổng Lồ', 'Bức Tường', 'Người Nhện', 'Lão Tướng'][(n / 4 - 1) % 4]; } return { id, boss, src: { ...t, squad: [g, ...t.squad.slice(1)] }, level: Math.min(4, Math.floor(n / 5)) }; }

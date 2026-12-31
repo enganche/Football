@@ -337,7 +337,7 @@ button.fc.foc-k{filter:brightness(1.12) drop-shadow(0 0 0 #fff);transform:transl
 
 /* driven by a pad: a line along the bottom says what the buttons do, and whatever has the focus is bright */
 #tips{position:absolute;left:var(--il,0);right:var(--ir,0);bottom:var(--ib,0);height:38px;display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,1.8cqw,26px);padding:0 var(--m);background:rgba(6,9,15,.92);font-size:14px;font-weight:600;color:#e6ebf2;white-space:nowrap;overflow:hidden;z-index:4;pointer-events:none}#tips[hidden]{display:none}#tips span{display:flex;align-items:center;gap:7px}#tips .pi{height:24px;margin:0}#tips .pi+.pi{margin-left:-2px}
-.on-pad:is(.menu,.sheet-on,.see) #ui{bottom:calc(var(--ib,0px) + 38px)}
+.on-pad:is(.menu,.sheet-on,.see) #ui{bottom:calc(var(--ib,0px) + 38px)}.zoomed.on-pad:is(.menu,.sheet-on,.see) #ui{bottom:auto;height:calc((100% - var(--it,0px) - var(--ib,0px) - 38px)/var(--z))}
 .on-pad #ui .foc{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 2px #0b0f16,0 0 0 8px rgba(255,255,255,.20)}.on-pad #ui :is(.row,.opt,.tl button,.pl,.tabs button,.fld input,.mi,.pr,.tk,.skb).foc{outline-offset:-3px;box-shadow:none}.on-pad #ui .tabs .foc{border-radius:8px;color:#fff}.on-pad #ui .poster.foc{outline-offset:-3px}.on-pad #ui .node.foc{outline-offset:0;border-radius:11px;background:rgba(6,10,16,.55)}.on-pad #ui{outline:0}.on-pad .row .foc{outline:0}
 .pk-i{position:absolute;right:-9px;top:-11px;pointer-events:none;z-index:2}.pk-i .pi{height:23px;margin:0;opacity:1}[data-key]{position:relative}.club nav .ibtn .pk-i{right:50%;transform:translateX(50%);top:auto;bottom:-11px}
 .col,.opts,.tg,.tl,.posters,.body{scroll-padding:10px}

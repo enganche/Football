@@ -78,7 +78,7 @@ export const Tactics = {
     const live = bx === undefined; if (live) { const b = this.ball, k = att ? 0 : Math.min(.45, 6 / (hyp(b.vx, b.vz) || 1)) * this.lv(T).read; bx = cl(b.x + b.vx * k, -HX, HX); bz = cl(b.z + b.vz * k, -HZ, HZ); } // without the ball the block starts moving while the pass is still on its way
     const d = T.dir, X = bx * d, S = T.sty, m = [-7, 0, 7][T.mental], line = att ? this.offLine(T) : 0, tl = (T.tac.line - 1) * 3.2, fast = this.t < T.counter;
     let back = att ? cl(X - 20 + m * .7 + tl * .6, -37, 4 + tl) : cl(X - 15 + m * .5 + tl + (live ? T.step : 0), -43, 4 + tl);
-    if (live && this.live) { back = T.line + cl(back - T.line, -.8, att ? .3 : .5); } const set = live && att ? cl((this.t - (T.since || 0) - .8) / 3.5, 0, 1) : 1;
+    if (live && this.live) { back = T.line + cl(back - T.line, -.8, att ? .3 : .5); } const set = live && att ? cl((this.t - (T.since || 0) - (T.controller ? .5 : .8)) / (T.controller ? 2.2 : 3.5), 0, 1) : 1;
     // set: the front men break at once; the back line and the full-backs only follow when the ball is safely kept
     T.line = back; if (!att) this.outlets(T, bz); else if (live && Math.abs(bz) > 7) T.near = Math.sign(bz);
     const low = cl((X + 44) / 46, 0, 1), len = (att ? 46 : lerp(25, 32, low)) - (T.tac.line - 1) * 2, w = (att ? 33 : lerp(20.5, 23, low)) * [.86, 1, 1.12][T.tac.width], sh = bz * (att ? .16 : .45) + (att ? 0 : T.shade * 1.8);
