@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { kitImg } from './art.js';
 import { retire } from './shaders.js';
-import { plant, stepping } from './footing.js'; import { sculpt } from './physique.js';
+import { plant, stepping } from './footing.js'; import { sculpt } from './physique.js'; import { moves, HIT } from './moves.js';
 
 let DATA = null, ANIM = null;
 export const BONE = {};
@@ -25,10 +25,10 @@ export async function loadPlayerAssets(onProgress) {
     for (let i = 0; i < h.length; i++) H[i] = h[i] / 10000;
     ANIM[k] = { ...c, Q, H, q: null, h: null };
   }
-  ease(ANIM); // waiting players stand up
+  ease(ANIM); const own = moves(m, ANIM.h_stand.Q); Object.assign(ANIM, own); // waiting players stand up; the tricks are drawn here
   // mirrored copies for left-footed actions and dives to the other side
   const sw = m.bones.map((b) => { const e = b.slice(-1); const n = b.slice(0, -1); const o = n + (e === 'L' ? 'R' : 'L'); return (e === 'L' || e === 'R') && o in BONE ? BONE[o] : BONE[b]; });
-  for (const k of ['shoot', 'pass', 'lob', 'tackle', 'trap', 'slide', 'diveHigh', 'diveLow']) {
+  for (const k of ['shoot', 'pass', 'lob', 'tackle', 'trap', 'slide', 'diveHigh', 'diveLow', ...Object.keys(own)]) {
     const c = ANIM[k], Q = new Float32Array(c.Q.length), H = c.H.slice();
     for (let f = 0; f < c.n; f++) for (let b = 0; b < NB; b++) {
       const s = (f * NB + sw[b]) * 4, d = (f * NB + b) * 4;
@@ -252,6 +252,6 @@ export class Rig {
   dispose() { this.mat.map && this.mat.map.dispose(); retire(this.mat); this.skeleton.dispose(); }
 }
 /** clips that can be played on the run -> moment of contact in seconds (0: just a cushioned touch) */
-const STRIDE = { shoot: .4, pass: .3, lob: .4, trap: 0, chest: 0 };
+const STRIDE = { shoot: .4, pass: .3, lob: .4, trap: 0, chest: 0, thigh: 0, ...HIT };
 let _rt; const RIGHT = () => _rt || (_rt = DATA.bones.map((b) => /^(clav|arm|fore|hand)R/.test(b) ? 1 : b === 'chest' ? .45 : b === 'spine' ? .3 : b === 'neck' || b === 'head' ? .5 : 0));
 let _up; const UPPER = () => _up || (_up = DATA.bones.map((b) => /^(clav|arm|fore|hand)/.test(b) ? 1 : b === 'chest' ? .7 : b === 'spine' ? .5 : b === 'neck' ? .4 : 0));

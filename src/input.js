@@ -79,7 +79,7 @@ export class MenuNav {
   }
   poll(dt) {
     const b = {}; let x = 0, y = 0, ry = 0, way = ''; for (const p of pads()) {
-      const B = (i) => { const q = p.buttons[i]; return !!q && (q.pressed || q.value > .5); }, A = p.axes; [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [9, 'start'], [4, 'tl'], [5, 'tr'], [6, 'zl'], [7, 'zr'], [14, 'ml'], [15, 'mr']].forEach(([i, k]) => { if (B(i)) b[k] = 1; });
+      const B = (i) => { const q = p.buttons[i]; return !!q && (q.pressed || q.value > .5); }, A = p.axes; [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [9, 'start'], [4, 'tl'], [5, 'tr'], [6, 'zl'], [7, 'zr'], [12, 'mu'], [13, 'md'], [14, 'ml'], [15, 'mr']].forEach(([i, k]) => { if (B(i)) b[k] = 1; });
       if (B(12)) way = 'up'; else if (B(13)) way = 'down'; else if (B(14)) way = 'left'; else if (B(15)) way = 'right'; if (Math.hypot(A[0] || 0, A[1] || 0) > Math.hypot(x, y)) { x = A[0] || 0; y = A[1] || 0; } if (Math.abs(A[3] || 0) > Math.abs(ry)) ry = A[3];
     }
     const lean = this.lean.read(x, y); way = way || lean; const go = (k) => { byPad(); this.act(k, 'pad'); };

@@ -37,6 +37,9 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/assist.js` | Trợ giúp ngầm cho người chơi và cân bằng trận đấu |
 | `src/duel.js` | Tranh chấp tay đôi: tì vai, gỡ bóng, loạng choạng, và lúc nào thì không được đổi người |
 | `src/craft.js` | Thể lực hai tầng, động tác rê bóng, sút giả, luật lợi thế |
+| `src/moves.js` | Hình của các động tác tự vẽ: năm kỹ thuật, ngoặt bóng, sút xoáy, bấm bóng, đỡ ngực, đỡ đùi, đỡ gầm giày |
+| `src/orders.js`, `src/shout.js` | Lệnh nhanh cho cả đội khi bóng đang lăn: luật ở file đầu, bảng nút, tay cầm và phím ở file sau |
+| `src/drills.js`, `src/drillboard.js` | Sáu bài tập kỹ năng: luật và chấm sao ở file đầu (chạy được không cần màn hình), bảng điểm và kỷ lục ở file sau |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
 | `src/view.js` và các file dựng hình | Three.js |
 | `src/audio.js` | Âm thanh. Tiếng bóng và còi tạo bằng code, tiếng khán giả là bản thu thật. Hai nhóm có âm lượng riêng |
@@ -73,6 +76,8 @@ Mặc định là kiểu FC Online, cùng một phím đổi nghĩa khi mất b�
 
 Kết hợp: ZD cứa lòng, DD sút sệt căng, QD lốp bóng, QW chọc khe bổng, QS một hai, ZS chuyền căng, QA tạt sớm, AA tạt sệt, giữ D rồi chạm S là sút giả, E hai lần là đẩy bóng dài.
 
+Lệnh nhanh: phím 1, 2, 3 đổi thế trận, 4 đến 9 là Chạy chỗ, Chồng biên, Tràn vòng cấm, Áp sát, Dâng cao, Lùi sâu. Tay cầm: D-pad lên rồi trái, lên, phải cho hàng tấn công, D-pad xuống rồi trái, lên, phải cho hàng phòng thủ, D-pad trái hoặc phải đổi thế trận. Cảm ứng: chạm nút Lệnh để mở bảng, vuốt lên hoặc xuống trên nút để đổi thế trận.
+
 Bấm Shift năm lần liền có thể làm Windows hỏi bật Phím dính (Sticky Keys). Tắt lối tắt đó trong Windows, hoặc dùng Space thay cho Shift.
 
 ## Tên đội và giải
@@ -88,6 +93,9 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Thể lực hai tầng.** Vạch mờ trên bảng tên là sức cả trận, vạch sáng là hơi cho pha chạy sắp tới. Hết hơi thì chạy chậm lại một chút chứ không mất nút tăng tốc.
 - **Rê bóng** (phím Space, hoặc Shift kèm mũi tên) tùy hướng cần so với hướng chạy: cùng hướng là đảo chân, cùng hướng khi tăng tốc là xoay vòng, sang ngang là kéo bóng, ngược lại là vê bóng về, không gạt là động tác giả. Làm hai lần liền thì hậu vệ khó bị lừa hơn.
 - **Sút giả:** đang giữ nút sút thì bấm chuyền, bóng đi theo hướng cần.
+- **Lệnh nhanh** không sửa bảng chiến thuật: phần lớn tự hết sau 20 giây, Dâng cao và Lùi sâu giữ tới khi tắt, lệnh trái ngược tự hủy nhau. Áp sát làm cả đội tốn sức hơn. Không có khi chơi online.
+- **Người của người chơi không tự xoạc:** máy chỉ tự đưa chân tranh bóng, muốn xoạc thì phải bấm nút Xoạc.
+- **Bài tập kỹ năng:** mỗi mức độ khó có thành tích riêng. Mốc sao là `stars` trong `DRILLS`.
 - **Lợi thế:** bị phạm lỗi mà đội vẫn còn bóng thì trọng tài cho đá tiếp tối đa 2,6 giây. Mất bóng thì thổi lại, thẻ rút ở lần bóng chết kế tiếp.
 - **Đánh biên và phạt góc:** cầu thủ cánh bám biên khi còn đường, tạt khi trong vòng cấm có người. Thủ môn chỉ ra bắt bóng bổng trong khoảng 6 đến 7 mét trước khung thành, xa hơn thì hai bên tranh chấp bằng đầu.
 - **Cảnh đầu trận:** có ở mọi trận của giải và mọi trận giữa hai đội tuyển, bấm phím bất kỳ để vào thẳng trận. Hai đội tuyển gặp nhau thì có màn hát quốc ca, đội khách trước, chủ nhà sau. Trận chung kết có cúp đặt bên lối ra sân. Tắt hoặc rút ngắn ở Cài đặt, mục Cảnh đầu trận và Nhạc đầu trận.

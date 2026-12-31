@@ -65,7 +65,7 @@ export class Modes {
     const a = this.a, ui = a.ui, go = (s) => a.go(s), M = this.mgr, P = this.pro, K = this.club;
     switch (k) {
       // challenge of the day, scenarios, shootouts
-      case 'multi': go('multi'); break; case 'spot': go('spot'); break; case 'drill': go('drill'); break; case 'local': a.act('versus'); break;
+      case 'multi': go('multi'); break; case 'spot': go('spot'); break; case 'drill': go('drill'); break; case 'drills': if (a.match) { ui.dlg = null; a.end(); } go('drills'); break; case 'dgo': a.drill(d.v); break; case 'local': a.act('versus'); break;
       case 'day': go('day'); this.board(); break;
       case 'dayplay': { const s = daily(), D = this.misc.day && this.misc.day.k === s.key ? this.misc.day : (this.misc.day = { k: s.key, n: 0, best: 0, ok: 0 }); if (D.n >= 3) break; D.n++; this.store('misc'); this.scen(s, teamById(s.me), teamById(s.op), s.level, (r) => { D.best = Math.max(D.best, r.pts); if (r.ok) D.ok = 1; this.store('misc'); if (D.best === r.pts && this.misc.share) this.post(); }); break; }
       case 'scen': { const s = SCEN[+d.k]; this.scen(s, ALL[a.s.t0], ALL[a.s.t1], a.s.level, (r) => { if (r.ok) { this.misc.scen = { ...this.misc.scen, [s.id]: Math.max(a.s.level + 1, (this.misc.scen || {})[s.id] || 0) }; this.store('misc'); } }); break; }

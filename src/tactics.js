@@ -49,11 +49,11 @@ export const Tactics = {
     if (!o || !this.live) return 0; const b = this.ball, d = T.dir, X = b.x * d, back = Math.sin(o.yaw) * d > .3; let s = 0;
     if (hyp(b.x - o.x, b.z - o.z) > 1.15) s += .9; if (back) s += this.t - (o.gainT || 0) < .9 ? .85 : .35; if (Math.abs(o.z) > HZ - 7) s += .5; if (o.k === 0 || o.info.dri < 68) s += .3;
     let n = 0; for (const q of T.players) if (!q.off && q.k && hyp(q.x - o.x, q.z - o.z) < 12) n++; for (const q of o.T.players) if (!q.off && q !== o && hyp(q.x - o.x, q.z - o.z) < 12) n--; s += cl(n * .2, -.6, .6);
-    if (this.t < T.gegen) s += 1.1; if (X > 15) s += (T.tac.press - 1) * .5; else if (X < -22) s += .4; return s * lerp(.6, 1, this.lv(T).read);
+    if (this.t < T.gegen) s += 1.1; if (X > 15) s += (this.pressing(T) - 1) * .5; else if (X < -22) s += .4; return s * lerp(.6, 1, this.lv(T).read);
   },
   /** once per think for the side without the ball: how the whole block reacts to the man on it */
   readPlay(T, o) {
-    const d = T.dir, b = this.ball; const room = o && this.isUser(o) ? this.help : 0; if ((!T.controller || T.press2 > 0 || T.tac.press === 2) && this.trigger(T, o) > [1.9, 1.35, .95][T.tac.press] + room * .9) T.swarm = this.t + .7 - room * .3; let s = 0; // two against one all the time is no fun: a human gets a moment longer
+    const d = T.dir, b = this.ball; const room = o && this.isUser(o) ? this.help : 0; if ((!T.controller || T.press2 > 0 || this.pressing(T) === 2) && this.trigger(T, o) > [1.9, 1.35, .95][this.pressing(T)] + room * .9) T.swarm = this.t + .7 - room * .3; let s = 0; // two against one all the time is no fun: a human gets a moment longer
    
     if (o) { const near = this.oppNear(o), up = Math.sin(o.yaw) * d < -.25; if (near > 4.2 && up && b.x * d < 28) s = -4.8; else if (near < 2.4 || Math.sin(o.yaw) * d > .3) s = 2.4; } else if (b.vx * d > 5 && b.y < 1) s = 3; else if (b.vx * d < -9) s = -4; // open man looking up: drop. Man under pressure or ball going back: step up
     T.step = lerp(T.step, s * lerp(.35, 1, this.lv(T).read), .3);
@@ -61,7 +61,7 @@ export const Tactics = {
   },
 
   /** how far up the pitch this side goes looking for the ball, in its own attacking metres. Beyond it the block waits in shape and only shadows the man on the ball */
-  huntFrom(T) { return [-2, 17, 60][T.tac.press] + (T.mental - 1) * 9 + (T.sty.gegen > 4 ? 10 : 0); },
+  huntFrom(T) { return [-2, 17, 60][this.pressing(T)] + (T.mental - 1) * 9 + (T.sty.gegen > 4 ? 10 : 0); },
   waits(T, o) {
     if (!this.live || this.t < T.gegen || this.t < T.swarm) return false; if (!o) return !!T.low && !!this.target && this.target.T !== T; const far = this.ball.x * T.dir - this.huntFrom(T); if (far < (T.low ? -3 : 0)) { T.lowT = Math.max(0, (T.lowT || 0) - .05); return false; }
     T.lowT = (T.lowT || 0) + .1; if (T.lowT > 9) { T.lowT = 0; T.swarm = this.t + 2.5; return false; } return true; // nobody may stand on the ball for ever
@@ -76,12 +76,12 @@ export const Tactics = {
   /** where each player belongs given the ball. In play the back line moves as one unit, at a speed men can run */
   calcShape(T, att, bx, bz) {
     const live = bx === undefined; if (live) { const b = this.ball, k = att ? 0 : Math.min(.45, 6 / (hyp(b.vx, b.vz) || 1)) * this.lv(T).read; bx = cl(b.x + b.vx * k, -HX, HX); bz = cl(b.z + b.vz * k, -HZ, HZ); } // without the ball the block starts moving while the pass is still on its way
-    const d = T.dir, X = bx * d, S = T.sty, m = [-7, 0, 7][T.mental], line = att ? this.offLine(T) : 0, tl = (T.tac.line - 1) * 3.2, fast = this.t < T.counter;
+    const d = T.dir, X = bx * d, S = T.sty, m = [-7, 0, 7][T.mental], line = att ? this.offLine(T) : 0, ln = this.depth(T) - 1, tl = ln * 3.2, fast = this.t < T.counter;
     let back = att ? cl(X - 20 + m * .7 + tl * .6, -37, 4 + tl) : cl(X - 15 + m * .5 + tl + (live ? T.step : 0), -43, 4 + tl);
     if (live && this.live) { back = T.line + cl(back - T.line, -.8, att ? .3 : .5); } const set = live && att ? cl((this.t - (T.since || 0) - (T.controller ? .5 : .8)) / (T.controller ? 2.2 : 3.5), 0, 1) : 1;
     // set: the front men break at once; the back line and the full-backs only follow when the ball is safely kept
     T.line = back; if (!att) this.outlets(T, bz); else if (live && Math.abs(bz) > 7) T.near = Math.sign(bz);
-    const low = cl((X + 44) / 46, 0, 1), len = (att ? 46 : lerp(25, 32, low)) - (T.tac.line - 1) * 2, w = (att ? 33 : lerp(20.5, 23, low)) * [.86, 1, 1.12][T.tac.width], sh = bz * (att ? .16 : .45) + (att ? 0 : T.shade * 1.8);
+    const low = cl((X + 44) / 46, 0, 1), len = (att ? 46 : lerp(25, 32, low)) - ln * 2, w = (att ? 33 : lerp(20.5, 23, low)) * [.86, 1, 1.12][T.tac.width], sh = bz * (att ? .16 : .45) + (att ? 0 : T.shade * 1.8);
     for (const p of T.players) {
       if (!p.k) { p.hx = -d * (HX - 1.5); p.hz = 0; continue; } const B = /B$/.test(p.role); let u = cl((p.fx + .74) / 1.3, 0, 1); if (!att && B) u = Math.min(u, .025); let x = back + u * len; const ro = (T.roles[p.k] ?? 1) - 1, mi = p.mi; x += ro * (att ? 7 : 3);
       if (att) { if (B && p.role !== 'CB' && ro >= 0) x += (X < -10 ? 3 : p.fz * d * (T.near || 1) > 0 ? 18 * (1 + mi.up * .45) : S.keep > .9 || S.cross > 1.2 ? 9 : 4 + Math.max(0, mi.up) * 6) * set; if (!B && p !== T.anc) x = p.fx < .1 ? Math.max(x + 5, X + 4 * set) : Math.max(x, X + 9 * set); if (p.fx > .3) x = Math.max(x, Math.min(X + (fast ? 20 : 14), line - .6)); if (!B) x += (mi.up * 4 + (X > 10 ? mi.late * 4 : 0)) * set - (p.fx > 0 ? Math.max(0, mi.drop) * 5 : 0); x = Math.min(x, p.fx > .1 ? line - .5 : HX - 8); x = Math.min(x, HX - 6); }

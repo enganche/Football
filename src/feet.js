@@ -44,7 +44,7 @@ export const Feet = {
     let x = d * .7, z = 0; if (q) { x += (p.x - q.x) / m * 1.1; z = (p.z - q.z) / m * 1.1; } const l = hyp(x, z) || 1; p.ax = x / l * 3.4; p.az = z / l * 3.4;
   },
   firstTouch(p) {
-    const b = this.ball, rv = hyp(b.vx - p.vx, b.vy, b.vz - p.vz); if (b.y > .9) this.anim(p, 'chest', { in: .05 }); else if (rv > 5) this.anim(p, 'trap' + (p.info.foot === 'L' ? 'M' : ''), { in: .05, w: .8 });
+    const b = this.ball, rv = hyp(b.vx - p.vx, b.vy, b.vz - p.vz), ft = p.info.foot === 'L' ? 'M' : ''; if (b.y > 1.08) this.anim(p, 'chest', { in: .05 }); else if (b.y > .48) this.anim(p, 'thigh' + ft, { in: .05 }); else if (rv > 5) hyp(p.ax, p.az) < .4 && hyp(p.vx, p.vz) < 1.6 ? this.anim(p, 'sole' + ft, { in: .05 }) : this.anim(p, 'trap' + ft, { in: .05, w: .8 });
     const heavy = Math.max(0, rv - 11) * .055 * (1.25 - p.info.dri / 100) * (.6 + rand()) * (this.isUser(p) ? .75 - .4 * this.help : 1); b.vy = Math.min(0, b.vy); if (b.y > .5) b.vy = -1; this.touch(p, heavy, 1);
   },
 
