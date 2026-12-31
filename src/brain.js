@@ -170,7 +170,7 @@ export const Brain = {
     const lead = p.sure ? .14 : .28, tx = b.x + o.vx * lead + gx1 * (past ? 1.8 : gap), tz = b.z + o.vz * lead + gz1 * (past ? 1.8 : gap), D2 = hyp(tx - p.x, tz - p.z), v = Math.min(1, (cs * .92 + (p.sure ? 2.6 : .7) + D2 * 2) / this.vmax(p)); this.go(p, tx, tz, v); if ((p.sure || still > .5) && !clear && D < 2.2) { const side = p.orb && this.t - p.orbT < .8 ? p.orb : Math.sign((p.x - o.x) * sz - (p.z - o.z) * sx) || 1; p.orb = side; p.orbT = this.t; const rx = p.x - o.x, rz = p.z - o.z, r = hyp(rx, rz) || 1, out = (.95 - r) * 3; const sp = p.sure ? 3.4 : 1.9; p.wx = o.vx + (-rz / r * -side) * sp + rx / r * out; p.wz = o.vz + (rx / r * -side) * sp + rz / r * out; } else if (D2 < .35 && !p.sure) { p.wx = c.vx * .8; p.wz = c.vz * .8; } p.stance = 'jockey'; p.sprint = v > .92 && cs > 5; this.look(p, 9);
     if (p.dec <= 0 && !p.act && p.cool <= 0) {
       if (D < 1.3 && p.sure && clear) { p.dec = mine ? .1 : .35 + L.react * .7 + rand() * .2; if (!mine) { p.eng = wait * .4; p.sure = false; } /* a human who keeps the button down stays on his man and goes again */ if (!(p.yellow && rand() < .4)) this.tackle(p, false); }
-      else if (!box && !soft && D > 1.7 && D < 2.8 && cs > 5.5 && (past || loose > 1.1) && rand() < .02 * L.tackle * (1 + p.mi.bite) && !p.yellow) { p.dec = 1; this.tackle(p, true); }
+      else if (!T.controller /* a human's men never go to ground unless he presses the slide button */ && !box && !soft && D > 1.7 && D < 2.8 && cs > 5.5 && (past || loose > 1.1) && rand() < .02 * L.tackle * (1 + p.mi.bite) && !p.yellow) { p.dec = 1; this.tackle(p, true); }
     }
   },
   /** offer the man on the ball an angle, hold width, stay onside, or go in behind */
