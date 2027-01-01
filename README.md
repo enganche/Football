@@ -46,6 +46,8 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/footing.js` | Giữ chân trên cỏ: bước chậm thì đặt từng chân, chạy thì chân chạm cỏ đứng yên tại chỗ |
 | `src/audio.js` | Âm thanh. Tiếng bóng và còi tạo bằng code, tiếng khán giả là bản thu thật. Hai nhóm có âm lượng riêng |
 | `public/assets/sound/` | 11 đoạn khán giả, khoảng 600 KB, tải ngầm sau khi trận đã mở. Cắt bằng `tools/crowd.mjs` |
+| `src/talk.js` | Hai bình luận viên mỗi thứ tiếng: ai nói câu nào, lúc nào người kia đáp lại, lời chào đầu trận, và khán đài nhỏ lại bao nhiêu khi có tiếng nói |
+| `public/assets/sound/talk/` | 56 câu của bốn bình luận viên, khoảng 0,8 MB mỗi thứ tiếng, chỉ tải thứ tiếng đang chọn |
 | `src/teams.js`, `src/clubs.js` | 266 đội: mỗi dòng trong `clubs.js` là một đội (tên, thành phố, sân, sức mạnh, áo, biểu tượng) |
 | `src/heraldry.js`, `src/flags.js`, `src/laurels.js` | Vẽ logo, áo đấu, cờ và áp phích giải từ các dòng đó |
 | `src/comps.js`, `src/season.js` | 21 giải đấu và cách chạy một mùa |
@@ -126,6 +128,8 @@ Sáu bản thu ở sân thật, tác giả ghi là phạm vi công cộng (Publi
 | [München](https://archive.org/details/aporee_60840_69926) | Gerhard Wicho | hát theo trống, huýt sáo |
 
 Hai đoạn hát được làm nhòe thành tiếng vọng xa để không nghe ra tên câu lạc bộ thật. Muốn đổi đoạn, sửa `CUT` trong `tools/crowd.mjs` rồi chạy `node tools/crowd.mjs <thư mục chứa bản gốc>` (cần ffmpeg, tải khoảng 165 MB lần đầu).
+
+Giọng bình luận viên do máy tạo bằng [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (giấy phép Apache 2.0), không phải giọng của người thật nào.
 
 ## Chỉnh độ khó và lối chơi
 

@@ -1,17 +1,19 @@
 // Ball, boots and whistle are made here. The crowd is recorded in real grounds (public domain, cut by tools/crowd.mjs) and fetched once a match
-// is on the screen; until it has arrived, or without a network, a made-up crowd stands in. Two groups with their own volume, then the master and a limiter.
-let A = null, M, B = {}, limit, crowd, noise, throats, palms, chantT = 6, bedAt = 0, bedL = -1, lastTouch = 0, asked = false, made = false;
+// is on the screen; until it has arrived, or without a network, a made-up crowd stands in. Two groups with their own volume, then the master and a limiter. The commentator (talk.js) joins after the limiter.
+let A = null, M, V, out, back, B = {}, limit, crowd, noise, throats, palms, chantT = 6, bedAt = 0, bedL = -1, lastTouch = 0, asked = false, made = false;
 /** recordings in the order they are needed; those that repeat have their length in seconds */
 const FILES = ['bed', 'goal1', 'ooh1', 'hot', 'clap', 'ooh2', 'goal2', 'boo', 'ooh3', 'chant1', 'chant2'], LOOP = { bed: 21, hot: 8.6 }, real = {}, beds = {}, now = {}, last = {};
-const vary = (k) => 1 + (Math.random() * 2 - 1) * k, sq = (v) => v * v;
+const vary = (k) => 1 + (Math.random() * 2 - 1) * k, sq = (v) => v * v, /** the commentator's loudness: with the master up to where his peaks would be cut off, since no limiter holds him */ loud = (v) => Math.min(1.1, sq(v) * 1.5);
 /** mouth shapes: [centre, sharpness, share] of the three bands a voice is squeezed through */
 const VOWEL = { a: [[760, 5, 1], [1250, 6, .6], [2600, 7, .22]], o: [[460, 5, 1], [860, 6, .5], [2400, 7, .12]], u: [[330, 5, 1], [720, 6, .32], [2250, 7, .06]] };
 export const Sound = {
-  vol: .8, on: true, mix: { crowd: 1, play: 1, music: 1 }, live: false, ctx: () => A, bus: (k) => B[k],
+  vol: .8, on: true, mix: { crowd: 1, play: 1, music: 1, talk: 1 }, live: false, ctx: () => A, bus: (k) => B[k],
   init() {
     if (A) { if (A.state !== 'running' && !document.hidden) A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { A = new C(); } catch { return; }
-    M = A.createGain(); M.gain.value = this.on ? sq(this.vol) * 1.25 : 0; limit = A.createDynamicsCompressor(); limit.threshold.value = -12; limit.knee.value = 8; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .2; M.connect(limit); limit.connect(A.destination);
-    for (const k of ['crowd', 'play', 'music']) { B[k] = A.createGain(); B[k].gain.value = sq(this.mix[k]); B[k].connect(M); }
+    M = A.createGain(); M.gain.value = this.on ? sq(this.vol) * 1.25 : 0; limit = A.createDynamicsCompressor(); limit.threshold.value = -12; limit.knee.value = 8; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .2; M.connect(limit); out = A.createGain(); limit.connect(out); out.connect(A.destination);
+    for (const k of ['crowd', 'play', 'music']) { B[k] = A.createGain(); B[k].gain.value = sq(this.mix[k]); if (k === 'play') B[k].connect(M); }
+    V = A.createGain(); V.gain.value = this.on ? loud(this.vol) : 0; V.connect(out); B.talk = A.createGain(); B.talk.gain.value = sq(this.mix.talk); B.talk.connect(V);
+    back = [900, 2400].map((f) => { const b = A.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = .6; b.gain.value = 0; return b; }); back.push(A.createGain()); [B.crowd, ...back, M].reduce((a, b) => (a.connect(b), b)); back.push(A.createGain()); B.music.connect(back[3]); back[3].connect(M);
     const n = A.sampleRate * 4; noise = A.createBuffer(2, n, A.sampleRate); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = .97 * b + .03 * w; d[i] = b * 5.5 + w * .10; } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[n - 4000 + i] * (1 - t); } }
     crowd = {}; const mk = (f, q, g) => { const s = A.createBufferSource(); s.buffer = noise; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4; const b = A.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const G = A.createGain(); G.gain.value = 0; s.connect(b); b.connect(G); G.connect(B.crowd); s.start(); return { g: G, s, base: g }; }; crowd.low = mk(420, .6, .34); crowd.mid = mk(900, .9, .20); crowd.hi = mk(1900, .8, .05);
   },
@@ -43,9 +45,11 @@ export const Sound = {
     const q = A.createBuffer(2, n, sr); for (let k = 0; k < 520; k++) { const d = q.getChannelData(k & 1), t = Math.random() ** 1.25, at = Math.floor(t * (n - 400)), g = (.35 + Math.random() * .65) * (1 - t * .75), r = 60 + Math.random() * 90; for (let s = 0; s < 380; s++) d[at + s] += (Math.random() * 2 - 1) * g * Math.exp(-s / r); } palms = q;
   },
   /** the mix as a track for goal clips */
-  stream() { if (!A || !A.createMediaStreamDestination) return null; if (!this.sd) { this.sd = A.createMediaStreamDestination(); limit.connect(this.sd); } return this.sd.stream; },
-  setVol(v, on) { this.vol = v; this.on = on; if (M) M.gain.setTargetAtTime(on ? sq(v) * 1.25 : 0, A.currentTime, .05); },
-  setMix(c, p, m = 1) { this.mix = { crowd: c, play: p, music: m }; if (A) for (const k in B) B[k].gain.setTargetAtTime(sq(this.mix[k]), A.currentTime, .05); },
+  stream() { if (!A || !A.createMediaStreamDestination) return null; if (!this.sd) { this.sd = A.createMediaStreamDestination(); out.connect(this.sd); } return this.sd.stream; },
+  setVol(v, on) { this.vol = v; this.on = on; if (M) { M.gain.setTargetAtTime(on ? sq(v) * 1.25 : 0, A.currentTime, .05); V.gain.setTargetAtTime(on ? loud(v) : 0, A.currentTime, .05); } },
+  setMix(c, p, m = 1, t = 1) { this.mix = { crowd: c, play: p, music: m, talk: t }; if (A) for (const k in B) B[k].gain.setTargetAtTime(sq(this.mix[k]), A.currentTime, .05); },
+  /** the stand (and the music of the opening) steps back by so many dB from one moment to another, most of all where a voice lives, and stays there: a stand that swells up after every word sounds like an echo */
+  duck(from, to, db) { if (!A) return; const t = A.currentTime, go = (p, v, at, k) => { p.cancelScheduledValues(t); if (db) p.setTargetAtTime(v, Math.max(t, at), .07); p.setTargetAtTime(k, Math.max(t, to), .5); }; go(back[0].gain, -5, from - .05, 0); go(back[1].gain, -5, from - .05, 0); go(back[2].gain, 10 ** (db / 20), from - .05, 1); go(back[3].gain, .3, from - .05, 1); },
   /** a page nobody looks at makes no noise and costs no battery */
   sleep(h) { if (!A) return; h ? A.suspend() : A.resume(); },
   /** the murmur of the stands; it breathes a little by itself. Called every frame, passed on a few times a second */
