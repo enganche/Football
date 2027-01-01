@@ -2,7 +2,7 @@
 // The others send their stick and buttons and draw what they receive, carried forward by velocity so the delay shows less.
 import { Match } from './match.js';
 import { room } from './platform.js';
-const cl = (v, a, b) => v < a ? a : v > b ? b : v, r2 = (v) => Math.round(v * 100) / 100, PH = ['intro', 'restart', 'play', 'dead', 'goal', 'half', 'full'], ST = ['idle', 'jockey', 'gkset', 'hold', 'hipsidle'], OV = [null, 'hold', 'armswide'];
+const cl = (v, a, b) => v < a ? a : v > b ? b : v, r2 = (v) => Math.round(v * 100) / 100, PH = ['intro', 'restart', 'play', 'dead', 'goal', 'half', 'full'], ST = ['idle', 'jockey', 'gkset', 'hold', 'hipsidle'], OV = [null, 'hold', 'armswide', 'fend', 'fendM'];
 const HOLD = ['pass', 'through', 'lob', 'shoot'], FL = ['sprint', 'jockey', 'finesse', 'mod', 'second'], N = 7;
 const enc = (a) => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }, dec = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); };
 const ref = (p) => p && p.T ? p.T.i * 11 + p.k : -1, tidy = (v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;

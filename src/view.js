@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Rig, paintPlayer, mixHex } from './player-model.js';
 import { faceOf, buildOf } from './teams.js';
-import { cdist, pickKits } from './wear.js';
+import { cdist, pickKits } from './wear.js'; import { poseOf } from './pose.js';
 export { pickKits } from './wear.js';
 import { Stadium, ballTexture } from './stadium.js';
 import { R, PITCH } from './physics.js';
@@ -60,8 +60,8 @@ export class View {
     this.bp.x = mixp(pb.x, b.x); this.bp.y = mixp(pb.y, b.y); this.bp.z = mixp(pb.z, b.z);
     for (const [p, r] of this.rigs) {
       no++; r.out = p.off; if (p.off) { r.root.visible = false; p.anims.length = 0; continue; } r.root.visible = true; if (r.info !== p.info && !fresh++) { this.addRig(p, this.o.quality.tex); continue; } /* substitutes are painted one a frame */
-      for (const [n, o] of p.anims) r.play(n, o); p.anims.length = 0; let dy = p.yaw - (r.pyaw ?? p.yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const X = mixp(r.px, p.x), Z = mixp(r.pz, p.z), Y = (r.pyaw ?? p.yaw) + dy * alpha, s = Math.sqrt(p.vx * p.vx + p.vz * p.vz), mv = s > .2 ? Math.atan2(p.vx, p.vz) : p.yaw; let rel = Math.atan2(Math.sin(mv - p.yaw), Math.cos(mv - p.yaw)); const lk = Math.atan2(b.x - p.x, b.z - p.z) - p.yaw; if (p.act && p.act.root) rel = 0;
-      if (anim) { r.lag = (r.lag || 0) + dt; if (r.seen !== false || (this.fn + no) % 3 === 0) { /* outside the picture every third frame is enough */ const q = _pose; q.speed = p.act && p.act.root && p.act.type !== 'skill' ? 0 : s; q.rel = rel; q.stance = p.stance === 'hold' ? 'idle' : p.stance; q.over = p.over; q.look = Math.atan2(Math.sin(lk), Math.cos(lk)); q.x = X; q.z = Z; q.yaw = Y; r.update(r.lag, q); q.x = undefined; r.lag = 0; } }
+      for (const [n, o] of p.anims) r.play(n, o); p.anims.length = 0; let dy = p.yaw - (r.pyaw ?? p.yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const X = mixp(r.px, p.x), Z = mixp(r.pz, p.z), Y = (r.pyaw ?? p.yaw) + dy * alpha, s = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
+      if (anim) { r.lag = (r.lag || 0) + dt; if (r.seen !== false || (this.fn + no) % 3 === 0) { /* outside the picture every third frame is enough */ r.update(r.lag, poseOf(_pose, p, b, X, Z, Y)); _pose.x = undefined; _pose.y = 0; r.lag = 0; } }
       this.weigh(p, r, s, dt); r.root.position.set(X, p.y, Z); r.root.rotation.set(r.tip, Y, r.lean);
     }
     this.updateOfficials(dt); this.ballMesh(this.bp, dt, b.wx, b.wy, b.wz); this.st.updateNets(dt, b); this.markers(); this.record(dt); this.camera(dt); this.finish(dt);
@@ -111,7 +111,7 @@ export class View {
     for (const T of m.teams) for (const p of T.players) if (!p.off) push(p.x, p.z, p.vx, p.vz, 3, 46); push(b.x, b.z, b.vx, b.vz, 4.5, 70); const s = Math.hypot(o.vx, o.vz); if (s > 7.4) { o.vx *= 7.4 / s; o.vz *= 7.4 / s; }
   }
   markers() {
-    const m = this.m, cq = this.cam.quaternion, show = !['goal', 'half', 'full', 'intro'].includes(m.phase); for (const k of this.mark) k.ring.visible = k.tri.visible = false; for (const k of this.nxt) k.visible = false; for (const T of m.teams) for (const S of T.seats) { const nk = this.nxt[S.c.index || 0], nr = S.next && !S.next.off && !T.lock && !T.att && m.phase === 'play' && S.next !== S.a && this.rigs.get(S.next); if (nr) { nk.visible = true; nk.position.set(nr.root.position.x, .024, nr.root.position.z); }
+    const m = this.m, cq = this.cam.quaternion, show = !['goal', 'half', 'full', 'intro'].includes(m.phase); for (const k of this.mark) k.ring.visible = k.tri.visible = false; for (const k of this.nxt) k.visible = false; for (const T of m.teams) for (const S of T.seats) { const nk = this.nxt[S.c.index || 0], nr = S.next && !S.next.off && !T.lock && m.phase === 'play' && S.next !== S.a && this.rigs.get(S.next); if (nr) { nk.visible = true; nk.position.set(nr.root.position.x, .024, nr.root.position.z); }
       const k = this.mark[S.c.index || 0], p = S.a; const v = show && p && !p.off; k.ring.visible = !!v; k.tri.visible = !!v && !this.behind; if (!v) continue; const r = this.rigs.get(p); if (!r) continue; k.ring.position.set(r.root.position.x, .025, r.root.position.z); k.tri.position.set(r.root.position.x, 2.12 + p.y + Math.sin(this.t * 4) * .03, r.root.position.z); k.tri.quaternion.copy(cq); const s = cl(this.cam.position.distanceTo(k.tri.position) * this.cam.fov / 1100, .55, 2.2); k.tri.scale.setScalar(s); }
     const u = m.teams.find((T) => T.controller && T.att && m.target && m.target.T === T); this.tgt.visible = false;
     if (show && m.phase === 'play' && m.owner) for (const T of m.teams) for (const S of T.seats) if (S.a === m.owner && S.aim && !S.aim.off && !S.c.remote) { const r = this.rigs.get(S.aim); if (!r) break; this.tgt.visible = true; this.tgt.position.set(r.root.position.x, .03, r.root.position.z); this.tgt.scale.setScalar(1.35 + Math.sin(this.t * 7) * .1); } // who gets it if you pass now

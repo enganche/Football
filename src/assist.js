@@ -21,20 +21,34 @@ export const Assist = {
   /** how soon this man could deal with the ball; being on the wrong side of it, on the floor or mid-tackle costs time */
   worth(p) {
     const b = this.ball, q = this.owner ? null : this.target; if (q && q.T !== p.T && q.k && q.it) { const late = this.ttr(p, q.it.x, q.it.z); return (p.eta < q.it.t - .1 ? Math.min(late, p.eta) - .3 : late) + ((p.x - q.it.x) * p.T.dir > 1.2 ? .5 : 0) + (p.stun > 0 || p.act ? .6 : 0); } // a pass is on its way to one of theirs: who can cut it out, or be there when it arrives
-    return p.eta + ((p.x - b.x) * p.T.dir > 1.2 ? .5 : 0) + (p.stun > 0 || p.act ? .6 : 0);
+    const o = this.owner, s = o && o.T !== p.T ? hyp(o.vx, o.vz) : 0; let e = p.eta; if (s > 1.5 && !this.held) for (let t = .25; ; t += .25) { const x = cl(b.x + o.vx * t * .92, -HX + 1, HX - 1), z = cl(b.z + o.vz * t * .92, -33, 33), r = this.ttr(p, x, z); if (r <= t || t >= 2) { e = Math.max(t, r); break; } } // a man on the run with it: who can stand in his way, not who is closest to where he was
+    return e + ((p.x - b.x) * p.T.dir > 1.2 ? .5 : 0) + (p.stun > 0 || p.act ? .6 : 0);
   },
+  /** whom the button gives: the man who can deal with the ball soonest. Pressed again at once it goes on to the next one, among those who could still do something about it.
+   *  The game may have handed him over a moment before the thumb came down: then that was the man he wanted. look: only say who it would be */
+  upNext(T, S, L, look = false) {
+    const a = S.a, W = new Map(L.map((p) => [p, this.worth(p)])), by = L.slice().sort((p, q) => W.get(p) - W.get(q)), best = by[0]; if (!best) return null; if (!look && S.auto && S.auto === a && this.t - S.sw < .45 && this.worth(a) <= W.get(best) + .1) return a;
+    let R = S.round; if (!R || this.t - R.t > 1.1 || R.kid !== this.kickId) { R = { seen: [a], kid: this.kickId, t: this.t }; if (!look) S.round = R; }
+    const near = by.filter((p, i) => i < 4 && W.get(p) < W.get(best) + 1.4), shown = !look && this.t - (S.nextT ?? -9) < .15 && L.includes(S.next) && !R.seen.includes(S.next) ? S.next : null; let p = shown || near.find((q) => !R.seen.includes(q)); if (!p) { p = best; if (!look) R.seen = [a]; } if (!look) { R.seen.push(p); R.t = this.t; } return p;
+  },
+  /** the ball has been played or has changed feet: who comes next is worked out at once, not at the next round of thinking a tenth of a second later. That is just when the thumb comes down */
+  ring() {
+    const b = this.ball, o = this.owner, key = this.kickId * 32 + (o ? o.T.i * 11 + o.k + 1 : 0); if (key === this.ringK) return; this.ringK = key;
+    for (const T of this.teams) if (T.seats.length) { const his = o ? o.T !== T : !(this.target && this.target.T === T); if (!his || this.held || T.lock) { for (const s of T.seats) s.next = null; continue; } const L = this.on(T).filter((p) => p.k); for (const p of L) { p.it = o ? null : this.intercept(p); p.eta = o ? this.ttr(p, b.x + b.vx * .2, b.z + b.vz * .2) : p.it ? p.it.t : 9; } this.nextMen(T, L); }
+  },
+  nextMen(T, L) { const rest = L.filter((p) => !p.off && !this.isUser(p)); for (const s of T.seats) { s.next = rest.length ? this.upNext(T, s, rest, true) : null; s.nextT = this.t; } }, // drawn on the pitch
   autoSwitch(T, L, o, att) {
     for (const s of T.seats) if (s.a && s.a.k === 0 && !T.lock && o !== s.a && this.held !== s.a && this.target !== s.a) { const q = T.chasers.find((p) => !this.isUser(p)); if (q) this.setActive(T, q, s); } // the keeper has played it away
     if ((!att || !o && !this.target) && !this.held && !T.lock) {
       let f = null, m = 1e9; for (const p of L) { if (this.isUser(p)) continue; const s = this.worth(p); if (s < m) { m = s; f = p; } } let S = null;
       for (const s of T.seats) { if (!s.a || s.a.off || s.a.k === 0) { if (f) { s.a = null; this.setActive(T, f, s); } S = null; break; } if (!S || this.worth(s.a) > this.worth(S.a)) S = s; }
-      for (const s of T.seats) s.next = f; // drawn on the pitch: who comes next
+      this.nextMen(T, L);
       if (S && f && S.c.autoSwitch) {
         const a = S.a, b = this.ball, d = T.dir, h = this.help, since = this.t - (S.sw || 0); if (S.kid !== this.kickId) { S.kid = this.kickId; S.kt = this.t; } const moved = !o && this.t - S.kt < .8, past = !!o && (a.x - b.x) * d > 1.5 && o.vx * d < -1.5; // a pass has gone elsewhere, or he has been beaten
         const busy = this.busy(S) && S.c.state && S.c.state.hold && S.c.state.hold.pass && hyp(a.x - b.x, a.z - b.z) < 3.5 && !past || this.inFight(S) || this.hunting(S, .1); // in a duel: never take the man away
-        const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); if (!busy && since > wait && m < this.worth(a) - gain) { this.setActive(T, f, S); const i = S.c.state; if (S.a === f && i) S.carry = { t: this.t, p: f, x: i.x, z: i.z, vx: f.vx, vz: f.vz }; }
+        const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); const own = (S.man ?? -9) > S.kt - .1; /* he chose this man himself and the ball has not been played since: the game keeps its hands off for a while */ if (!busy && since > (own ? past ? .9 : 2 : wait) && m < this.worth(a) - gain) { this.setActive(T, f, S); S.auto = f; const i = S.c.state; if (S.a === f && i) S.carry = { t: this.t, p: f, x: i.x, z: i.z, vx: f.vx, vz: f.vz }; }
       }
-    } else for (const s of T.seats) s.next = null;
+    } else if (!(o && o.T !== T) || this.held || T.lock) for (const s of T.seats) s.next = null; else this.nextMen(T, L);
     if (!o && this.target && this.target.T === T && this.target.k && !this.isUser(this.target)) this.setActive(T, this.target, T.seats.includes(this.passSeat) ? this.passSeat : null);
   },
 

@@ -53,8 +53,9 @@ export const Keeper = {
   keeper(p, dt) {
     if (this.pens && p.T.i === this.pens.turn) { if (p.act) this.stepAct(p, dt); p.wx = p.wz = 0; return; }
     const T = p.T, d = T.dir, b = this.ball, gx = -d * HX, o = this.owner, r = this.rs; p.sprint = false; p.stance = 'idle'; p.face = null;
-    if (this.held === p) return this.inHands(p, dt); p.over = null; if (p.act) { this.stepAct(p, dt); return; }
+    if (this.held === p) return this.inHands(p, dt); p.over = null; if (p.act) { if (p.act.type === 'kick') p.wx = p.wz = 0; this.stepAct(p, dt); return; }
     if (this.phase === 'play' && this.shot && this.shot.pen && r && r.team !== T.i) this.penKeeper(r, this.opp(T));
+    if (this.phase === 'restart' && r.taker === p) { p.wx = p.wz = 0; return; } // his own goal kick: he waits behind the ball
     if (this.phase === 'restart' && r.type === 'penalty' && r.team !== T.i) { p.stance = 'gkset'; p.wx = p.wz = 0; p.face = yawOf(d, 0); return; }
     if (o === p) return this.atFeet(p, dt); if (!o && this.target === p && this.phase === 'play' && b.y < .7 && Math.abs(b.vy) < 2.5 && this.receive(p, d * 1.5, 0, dt) && p.rv.s < 8) return; const near = hyp(b.x - gx, b.z);
     if (this.phase === 'play' && !(this.pens && !this.shot)) { if (!o ? this.stopShot(p, gx) || this.claim(p, gx) : o.T === T ? this.mind(p, o, near) : this.closeDown(p, o, gx, near)) return; }
@@ -104,14 +105,15 @@ export const Keeper = {
   },
   /** nothing to do yet: on the line between ball and goal, further out the further away the ball is, on his toes when it is close */
   station(p, gx, near) {
-    const T = p.T, d = T.dir, b = this.ball, bx = Math.max(.4, (b.x - gx) * d), sk = this.gkSkill(p), ang = Math.atan2(b.z, bx), flat = cl((Math.abs(ang) - .85) / .5, 0, 1); // 1: the ball is out by the corner flag
+    const since = this.t - (p.sentT ?? -9), T = p.T, d = T.dir, o = this.owner, away = since < 6 && !this.shot && !(o && o.T !== T && near < 40) && (o ? o !== p : hyp(this.ball.vx, this.ball.vz) > 2 || near > 30) && this.phase === 'play'; // he has just played it away: no hurry. He watches it go, then walks back to where he will be needed, and if that is far he turns round for it
+    if (away && since < 1.5) { p.wx = p.wz = 0; p.face = yawOf(this.ball.x - p.x, this.ball.z - p.z); return; } const end = away && !o && this.path.length ? this.path[this.path.length - 1] : this.ball, b = { x: cl(end.x, -HX, HX), z: cl(end.z, -HZ, HZ) }; if (away) near = Math.max(near, hyp(b.x - gx, b.z)); const bx = Math.max(.4, (b.x - gx) * d), sk = this.gkSkill(p), ang = Math.atan2(b.z, bx), flat = cl((Math.abs(ang) - .85) / .5, 0, 1); // 1: the ball is out by the corner flag
     const out = near < 36 ? lerp(cl(.9 + (near - 5) * .155, .9, 4.6) * (.72 + .4 * sk), 1.1, flat) : cl((near - 36) * .3 + 4.2, 4.2, 17) * (1 + p.mi.sweep * .3); let tx = Math.cos(ang) * out, tz = Math.sin(ang) * out + b.z * .015; tx = Math.max(.55, tx); tz = cl(tz, -GH + .3, GH - .3); if (flat > 0) tz = lerp(tz, Math.sign(b.z) * (GH - 1.1), flat * .6);
-    if (near < 40) { const w = this.t * 2.3 + p.T.i * 2; tz += Math.sin(w) * .16; tx += Math.sin(w * .63) * .1; } this.go(p, gx + d * tx, tz, near < 34 ? .85 : .55); p.face = yawOf(b.x - p.x, b.z - p.z); if (near < 34) p.stance = 'gkset';
+    if (near < 40 && !away) { const w = this.t * 2.3 + p.T.i * 2; tz += Math.sin(w) * .16; tx += Math.sin(w * .63) * .1; } const far = hyp(gx + d * tx - p.x, tz - p.z); this.go(p, gx + d * tx, tz, away ? .5 : near < 34 ? .85 : .55); if (away) { const s = hyp(p.wx, p.wz), v = Math.min(s, far > 5 ? p.wx * Math.sin(p.yaw) + p.wz * Math.cos(p.yaw) > s * .5 ? 2.6 : 1 : 1.5); /* turned round first, then the jog */ p.wx *= v / (s || 1); p.wz *= v / (s || 1); } if (!(away && far > 5)) p.face = yawOf(this.ball.x - p.x, this.ball.z - p.z); if (near < 34 && !away) p.stance = 'gkset';
   },
 
   // ------------------------------------------------------------ with the ball
   inHands(p, dt) {
-    const T = p.T, d = T.dir; p.wx = p.wz = 0; p.over = null; if (p.act) { this.stepAct(p, dt); if (p.act) { p.vx *= Math.max(0, 1 - dt * 9); p.vz *= Math.max(0, 1 - dt * 9); return; } } // finish the save and get up first
+    const T = p.T, d = T.dir; p.wx = p.wz = 0; p.over = null; if (p.act) { this.stepAct(p, dt); if (p.act || this.held !== p) { p.vx *= Math.max(0, 1 - dt * 9); p.vz *= Math.max(0, 1 - dt * 9); return; } } // finish the save and get up first
     p.stance = 'hold'; p.over = 'hold'; p.holding += dt; const c = this.boss(T, p), lx = d * -p.x, lim = HX - 1.2; p.face = yawOf(d, 0); if (lx > lim || Math.abs(p.z) > 18) { p.wx = lx > lim ? d * 1.8 : 0; p.wz = Math.abs(p.z) > 18 ? -Math.sign(p.z) * 1.8 : 0; } else if (p.holding < 1.4 && lx > HX - 9) p.wx = d * 1.9; // two or three steps out, never off the pitch
     if (c) { if (!this.isUser(p)) this.setActive(T, p); const i = c.state; if (hyp(i.x, i.z) > .3) { const nx = -(p.x + i.x * .6) * d, nz = Math.abs(p.z + i.z * .6); p.wx = nx > HX - 15.8 && nx < HX - .8 ? i.x * 2.4 : 0; p.wz = nz < 19 ? i.z * 2.4 : 0; p.face = yawOf(i.x, i.z); } if (i.release && p.holding > .4) { const r = i.release, dir = hyp(i.x, i.z) > .3 ? [i.x, i.z] : [d, 0]; this.distribute(p, r.btn === 'lob' || r.btn === 'shoot' ? 'lob' : 'ground', dir, r.power); return; } if (p.holding < 7) return; }
     if (p.holding > p.holdT) { const s = this.bestPass(p, true), m = this.on(T).filter((q) => q.k); if (s && s.score > .25 + p.mi.long * .12 - p.mi.safe * .1 && s.type !== 'lob') this.distribute(p, 'ground', this.dirTo(p, s.to), .4, s.to); else { const f = m.filter((q) => q.fx > -.1), q = f[Math.floor(rand() * f.length)] || m[0]; if (q) this.distribute(p, 'lob', this.dirTo(p, q), .8, q); else this.distribute(p, 'ground', [d, 0], .5); /* alone on the training pitch: roll it back out */ } }
@@ -122,5 +124,8 @@ export const Keeper = {
     if (since > (S ? hot < 1 ? .1 : 1.3 : .25)) { const P = this.bestPass(p, true), up = this.on(T).filter((q) => q.k && q.fx > -.1).sort((a, e) => this.oppNear(e) - this.oppNear(a))[0], safe = P && P.pr > .72 && P.type !== 'lob', q = safe ? P.to : up || P && P.to; if (q && hyp(this.ball.x - p.x, this.ball.z - p.z) < 1.3) { const dr = this.dirTo(this.ball, q); this.startKick(p, safe ? 'pass' : 'lob', .15, dr, () => this.pass(p, safe ? 'ground' : 'lob', dr, .6, { to: q })); return; } }
     this.carrier(p, dt); this.escort(p);
   },
-  distribute(p, type, dir, pw, to) { const b = this.ball; this.held = null; p.over = null; p.lock = .6; this.owner = null; this.noOffside = false; if (type === 'lob') { b.place(p.x + dir[0] * .6, .5, p.z + dir[1] * .6); this.anim(p, 'shoot', { start: .22, in: .05 }); p.act = { type: 'kick', t: 0, dur: .5, yaw: yawOf(dir[0], dir[1]) }; this.pass(p, 'lob', dir, Math.max(.6, pw), { to }); } else { b.place(p.x + dir[0] * .6, .35, p.z + dir[1] * .6); this.anim(p, 'throwin', { in: .05 }); p.act = { type: 'kick', t: 0, dur: .4, yaw: yawOf(dir[0], dir[1]) }; this.pass(p, 'ground', dir, pw, { to }); } },
+  distribute(p, type, dir, pw, to) { // the ball leaves when foot or hands are there, then he finishes the movement before he goes anywhere
+    const b = this.ball, lob = type === 'lob', at = lob ? .15 : .12; p.over = null; p.wx = p.wz = 0; this.noOffside = false; this.anim(p, lob ? 'shoot' : 'throwin', { start: lob ? this.contact('shoot') - at : .01, in: .05 });
+    p.act = { type: 'kick', t: 0, at, dur: lob ? .7 : .6, yaw: yawOf(dir[0], dir[1]), fn: () => { if (this.held !== p) return; this.held = null; p.lock = .6; this.owner = null; b.place(p.x + dir[0] * .6, lob ? .5 : .35, p.z + dir[1] * .6); this.pass(p, lob ? 'lob' : 'ground', dir, lob ? Math.max(.6, pw) : pw, { to }); } };
+  },
 };

@@ -42,6 +42,8 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/drills.js`, `src/drillboard.js` | Sáu bài tập kỹ năng: luật và chấm sao ở file đầu (chạy được không cần màn hình), bảng điểm và kỷ lục ở file sau |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
 | `src/view.js` và các file dựng hình | Three.js |
+| `src/pose.js` | Trận đấu nói cho hình cầu thủ biết đang đứng, chạy hay làm gì |
+| `src/footing.js` | Giữ chân trên cỏ: bước chậm thì đặt từng chân, chạy thì chân chạm cỏ đứng yên tại chỗ |
 | `src/audio.js` | Âm thanh. Tiếng bóng và còi tạo bằng code, tiếng khán giả là bản thu thật. Hai nhóm có âm lượng riêng |
 | `public/assets/sound/` | 11 đoạn khán giả, khoảng 600 KB, tải ngầm sau khi trận đã mở. Cắt bằng `tools/crowd.mjs` |
 | `src/teams.js`, `src/clubs.js` | 266 đội: mỗi dòng trong `clubs.js` là một đội (tên, thành phố, sân, sức mạnh, áo, biểu tượng) |
@@ -138,5 +140,7 @@ Hai đoạn hát được làm nhòe thành tiếng vọng xa để không nghe 
 `node tools/shots.mjs side=0 lv=0,1 kind=open` đặt sẵn tình huống rồi sút hàng trăm quả, in ra tỉ lệ vào theo khoảng cách. `kind=cross,corner` đo tạt và phạt góc, `side=1` đo lúc máy tấn công. Nên đo từng phần, đo tất cả mất vài phút.
 
 `node tools/duels.mjs sec=45 lv=0,1` cho người giả lập đá trọn trận, luôn đè nút tranh bóng, rồi in tỉ lệ đoạt bóng, bị đổi người giữa chừng, va chạm và phạm lỗi. Thêm `src=<thư mục>` để đo một bản khác của `src`.
+
+`node tools/looks.mjs sec=45` mặc hình cho cả 22 người khi đá, rồi đếm giây dang tay chữ T và phần trăm thời gian chân chạm cỏ mà vẫn trượt; `goals=1` chỉ xem ăn mừng. `node tools/swaps.mjs sec=40` bấm nút đổi cầu thủ khi phòng ngự và xem người được giao có phải người ra bóng tốt nhất không. Cả hai nhận `src=<thư mục>` để đo bản khác.
 
 Sau khi chỉnh, chạy `node tools/bench.mjs new 60` để so với bản gốc (khoảng 3 phút).
