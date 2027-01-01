@@ -37,17 +37,24 @@ export const Assist = {
     for (const T of this.teams) if (T.seats.length) { const his = o ? o.T !== T : !(this.target && this.target.T === T); if (!his || this.held || T.lock) { for (const s of T.seats) s.next = null; continue; } const L = this.on(T).filter((p) => p.k); for (const p of L) { p.it = o ? null : this.intercept(p); p.eta = o ? this.ttr(p, b.x + b.vx * .2, b.z + b.vz * .2) : p.it ? p.it.t : 9; } this.nextMen(T, L); }
   },
   nextMen(T, L) { const rest = L.filter((p) => !p.off && !this.isUser(p)); for (const s of T.seats) { s.next = rest.length ? this.upNext(T, s, rest, true) : null; s.nextT = this.t; } }, // drawn on the pitch
+  /** may the game hand him another man now? gain: how many seconds sooner that man would be on the ball.
+   *  A ball that is played is the moment for it, once for every pass. As long as the same opponent keeps the ball the man under the thumb stays his, unless he is out of it: run past and left behind, or nowhere near */
+  mayLeave(S, T, o, gain, f) {
+    const a = S.a, b = this.ball, d = T.dir, t = this.t, l = hyp(a.x - b.x, a.z - b.z), foe = o && o.T !== T ? o : null, k = this.lastKicker, shy = this.help ? 1 : 1.7; if (this.inFight(S) || this.hunting(S, .1)) { S.out = 0; return false; }
+    const played = k && k.T !== T && (!foe || (foe.gainT || 0) - (this.kickT || 0) < 6) ? this.kickT || 0 : foe ? foe.gainT || 0 : 0, since = t - (S.sw || 0), his = (S.man ?? -9) > played - .1; // his: he has chosen this man himself since
+    const fly = k && k.T !== T && !!this.target && this.target.T !== T; if ((foe ? t - (foe.gainT || 0) < .4 : fly) && !his && !((S.autoT ?? -9) > played)) { S.out = 0; return since > .25 && gain > .42 * shy && !(l < 3 && foe); }
+    if (!foe) { S.out = 0; return !fly && !his && since > .6 && l > 5 && gain > .7 * shy; } // a loose ball, a rebound: whoever is near it keeps going for it
+    const behind = (a.x - b.x) * d > 1, apart = ((foe.vx - a.vx) * (b.x - a.x) + (foe.vz - a.vz) * (b.z - a.z)) / (l || 1), past = behind && (l > 4 && apart > .4 || l > 6.5), far = l > 12; if (!past && !far) { S.out = 0; return false; }
+    if (hyp(f.x - b.x, f.z - b.z) > l - 1.5 || t - (S.autoT ?? -9) < 2.5 && !his) { S.out = 0; return false; } // never for a man who is further away still, and not twice in a row
+    S.out = (S.out || 0) + .1; return S.out > (past ? .35 : .9) && since > (his ? 1.2 : .8) && gain > (past ? .45 : 1) * shy;
+  },
   autoSwitch(T, L, o, att) {
     for (const s of T.seats) if (s.a && s.a.k === 0 && !T.lock && o !== s.a && this.held !== s.a && this.target !== s.a) { const q = T.chasers.find((p) => !this.isUser(p)); if (q) this.setActive(T, q, s); } // the keeper has played it away
     if ((!att || !o && !this.target) && !this.held && !T.lock) {
       let f = null, m = 1e9; for (const p of L) { if (this.isUser(p)) continue; const s = this.worth(p); if (s < m) { m = s; f = p; } } let S = null;
       for (const s of T.seats) { if (!s.a || s.a.off || s.a.k === 0) { if (f) { s.a = null; this.setActive(T, f, s); } S = null; break; } if (!S || this.worth(s.a) > this.worth(S.a)) S = s; }
       this.nextMen(T, L);
-      if (S && f && S.c.autoSwitch) {
-        const a = S.a, b = this.ball, d = T.dir, h = this.help, since = this.t - (S.sw || 0); if (S.kid !== this.kickId) { S.kid = this.kickId; S.kt = this.t; } const moved = !o && this.t - S.kt < .8, past = !!o && (a.x - b.x) * d > 1.5 && o.vx * d < -1.5; // a pass has gone elsewhere, or he has been beaten
-        const busy = this.busy(S) && S.c.state && S.c.state.hold && S.c.state.hold.pass && hyp(a.x - b.x, a.z - b.z) < 3.5 && !past || this.inFight(S) || this.hunting(S, .1); // in a duel: never take the man away
-        const wait = lerp(1, moved ? .38 : past ? .5 : .85, h ? 1 : 0), gain = lerp(o ? 1.25 : .9, moved ? .42 : past ? .45 : o ? .95 : .7, Math.min(1, h * 1.3)); const own = (S.man ?? -9) > S.kt - .1; /* he chose this man himself and the ball has not been played since: the game keeps its hands off for a while */ if (!busy && since > (own ? past ? .9 : 2 : wait) && m < this.worth(a) - gain) { this.setActive(T, f, S); S.auto = f; const i = S.c.state; if (S.a === f && i) S.carry = { t: this.t, p: f, x: i.x, z: i.z, vx: f.vx, vz: f.vz }; }
-      }
+      if (S && f && S.c.autoSwitch && this.mayLeave(S, T, o, this.worth(S.a) - m, f)) { this.setActive(T, f, S); S.auto = f; S.autoT = this.t; S.out = 0; const i = S.c.state; if (S.a === f && i) S.carry = { t: this.t, p: f, x: i.x, z: i.z, vx: f.vx, vz: f.vz }; }
     } else if (!(o && o.T !== T) || this.held || T.lock) for (const s of T.seats) s.next = null; else this.nextMen(T, L);
     if (!o && this.target && this.target.T === T && this.target.k && !this.isUser(this.target)) this.setActive(T, this.target, T.seats.includes(this.passSeat) ? this.passSeat : null);
   },

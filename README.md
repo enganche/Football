@@ -102,6 +102,8 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Sút giả:** đang giữ nút sút thì bấm chuyền, bóng đi theo hướng cần.
 - **Lệnh nhanh** không sửa bảng chiến thuật: phần lớn tự hết sau 20 giây, Dâng cao và Lùi sâu giữ tới khi tắt, lệnh trái ngược tự hủy nhau. Áp sát làm cả đội tốn sức hơn. Không có khi chơi online.
 - **Người của người chơi không tự xoạc:** máy chỉ tự đưa chân tranh bóng, muốn xoạc thì phải bấm nút Xoạc.
+- **Lao vào người cầm bóng là tranh bóng:** giữ cần và nút chạy về phía anh ta thì cầu thủ tự chậm lại đúng lúc và đưa chân, không chạy quá đà. Giữ nút ép thì vào sớm hơn. Mức trợ giúp giảm dần theo độ khó, tắt trợ giúp thì không có.
+- **Máy tự đổi cầu thủ khi phòng ngự:** mỗi đường chuyền của đối phương một lần. Cùng một người còn giữ bóng thì giữ nguyên, trừ khi người của bạn đã bị qua hoặc đứng quá xa và có đồng đội gần bóng hơn hẳn.
 - **Bài tập kỹ năng:** mỗi mức độ khó có thành tích riêng. Mốc sao là `stars` trong `DRILLS`.
 - **Lợi thế:** bị phạm lỗi mà đội vẫn còn bóng thì trọng tài cho đá tiếp tối đa 2,6 giây. Mất bóng thì thổi lại, thẻ rút ở lần bóng chết kế tiếp.
 - **Đánh biên và phạt góc:** cầu thủ cánh bám biên khi còn đường, tạt khi trong vòng cấm có người. Thủ môn chỉ ra bắt bóng bổng trong khoảng 6 đến 7 mét trước khung thành, xa hơn thì hai bên tranh chấp bằng đầu.
@@ -148,6 +150,8 @@ Giọng bình luận viên do máy tạo bằng [VoxCPM2](https://huggingface.co
 `node tools/shots.mjs side=0 lv=0,1 kind=open` đặt sẵn tình huống rồi sút hàng trăm quả, in ra tỉ lệ vào theo khoảng cách. `kind=cross,corner` đo tạt và phạt góc, `side=1` đo lúc máy tấn công. Nên đo từng phần, đo tất cả mất vài phút.
 
 `node tools/duels.mjs sec=45 lv=0,1` cho người giả lập đá trọn trận, luôn đè nút tranh bóng, rồi in tỉ lệ đoạt bóng, bị đổi người giữa chừng, va chạm và phạm lỗi. Thêm `src=<thư mục>` để đo một bản khác của `src`.
+
+`node tools/defend.mjs sec=25 how=hold,run,tap` dựng hàng trăm pha một chọi một với cần và nút chạy giữ suốt: giữ nút ép, chỉ lao tới, hoặc bấm nút tranh bóng. In ra tỉ lệ đoạt bóng, chạy quá đà, và số lần máy tự đổi người khi đối phương vẫn giữ bóng. `play=match` đá trọn trận để xem thêm phạm lỗi và tỉ số. Khi nào máy được tự đổi người: `mayLeave` trong `src/assist.js`. Lao tới mà không bấm nút: `onto` trong `src/duel.js`.
 
 `node tools/looks.mjs sec=45` mặc hình cho cả 22 người khi đá, rồi đếm giây dang tay chữ T và phần trăm thời gian chân chạm cỏ mà vẫn trượt; `goals=1` chỉ xem ăn mừng. `node tools/swaps.mjs sec=40` bấm nút đổi cầu thủ khi phòng ngự và xem người được giao có phải người ra bóng tốt nhất không. Cả hai nhận `src=<thư mục>` để đo bản khác.
 

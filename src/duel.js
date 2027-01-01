@@ -19,15 +19,28 @@ export const Duel = {
       if (!o.act) { const k = 1 - c * (.11 + .07 * edge) * (back > .6 ? .5 : 1); o.wx = o.wx * k + nx * push; o.wz = o.wz * k + nz * push; } q.wx += nx * c * .5; q.wz += nz * c * .5;
       if (c > .35) { if (!q.act) q.over = this.fend(q, nx, nz); if (!o.act) o.over = this.fend(o, -nx, -nz); q.lean = [nx * c, nz * c]; o.lean = [-nx * c, -nz * c]; }
       // a man seen from behind keeps the ball in front of him; from the side or face to face it can be nicked away
-      const H = q.T.controller ? this.isUser(q) ? 1.7 : 1 : lerp(.03, 1, Math.pow(cl(this.level.steal, 0, 1), 1.3)) * (o.T.controller ? 1 - .35 * this.help : 1), h = c * cl(1.25 + edge * .8 + (back > .55 ? -.8 : back < -.4 ? .25 : 0) - (o.tr.has('drib') ? .3 : 0) + (hyp(o.vx, o.vz) < 1.5 ? .3 : 0), .08, 2.4) * H;
+      const H = q.T.controller ? this.isUser(q) ? 1.7 + 1.5 * this.help : 1 : lerp(.03, 1, Math.pow(cl(this.level.steal, 0, 1), 1.3)) * (o.T.controller ? 1 - .35 * this.help : 1), h = c * cl(1.25 + edge * .8 + (back > .55 ? -.8 : back < -.4 ? .25 : 0) - (o.tr.has('drib') ? .3 : 0) + (hyp(o.vx, o.vz) < 1.5 ? .3 : 0), .08, 2.4) * H;
       if (this.t - (o.gainT || 0) > .45 && !(o.act && o.act.type === 'skill') && rand() < h * dt) { this.prise(q, o, nx, nz); return; }
     }
   },
   /** the forearm between himself and the man at (nx, nz) from him; the other arm goes on running. Straight ahead or behind: the arm that is out already */
   fend(p, nx, nz) { const s = nx * Math.cos(p.yaw) - nz * Math.sin(p.yaw); if (Math.abs(s) > .25 || !p.arm) p.arm = s > 0 ? 'fend' : 'fendM'; return p.arm; },
+  /** a human's man who puts a foot in goes with the ball: he lands on it instead of running on past the man, and when it was not enough he is still at his side. a: the tackle; s0: how fast he came */
+  stickTo(p, a, aid, s0) {
+    const b = this.ball, o = this.owner; if (a.hit && (!o || o.T === p.T)) return; const dx = b.x - p.x, dz = b.z - p.z, D = hyp(dx, dz) || .01; if (D > 2.6 || b.y > .9) return; const ox = o ? o.vx : b.vx, oz = o ? o.vz : b.vz, near = cl((D - .5) * (a.t < .2 ? 9 : 4), -1.5, a.t < .2 ? 5.5 : 2.2), most = Math.max(s0, 5) + 1.2;
+    let vx = ox + dx / D * near, vz = oz + dz / D * near; const v = hyp(vx, vz); if (v > most) { vx *= most / v; vz *= most / v; } const k = .35 + .6 * aid; p.vx = lerp(p.vx, vx, k); p.vz = lerp(p.vz, vz, k); if (!a.hit && D > .3) a.yaw = Math.atan2(dx, dz);
+  },
+  /** the stick alone, run held or not, straight at the man on the ball: that is going for it too. 0: he is not after him; 1: on his way, he slows down in time and lands at the man's feet instead of beyond them;
+   *  2: there, and goes for the ball as if the button were down. Having just run past he still counts as after him until the thumb has had time to follow */
+  onto(p, S, o, ux, uz, mag, vm) {
+    const h = this.help, b = this.ball; if (!h || !o.k || o.T === p.T || mag <= .3) { S.on = null; return 0; } const dx = b.x - p.x, dz = b.z - p.z, D = hyp(dx, dz) || .01, al = (dx * ux + dz * uz) / D, L = S.on;
+    if (D < 5 && al > (D < 2.2 ? .3 : .6)) S.on = { o, p, t: this.t, x: ux, z: uz }; else if (!(L && L.o === o && L.p === p && this.t - L.t < .45 && D < 3.2 && L.x * ux + L.z * uz > .6)) { S.on = null; return 0; }
+    if (D < 1.9 + .4 * h) return 2; const k = cl((5 - D) / 2.2, 0, 1) * (.4 + .55 * h), near = Math.min(vm, (D - .9) * 3.2 + .8), t = Math.min(.5, D / 9), tx = dx + o.vx * t, tz = dz + o.vz * t, l = hyp(tx, tz) || 1; let wx = o.vx + tx / l * near, wz = o.vz + tz / l * near; const v = hyp(wx, wz); if (v > vm) { wx *= vm / v; wz *= vm / v; }
+    p.wx = lerp(p.wx, wx, k); p.wz = lerp(p.wz, wz, k); return 1;
+  },
   /** out it pops, a yard or two, more often on the side of the man who forced it: now it is for whoever is quicker */
   prise(q, o, nx, nz) {
-    const b = this.ball, a = Math.atan2(-nx, -nz) + (rand() - .5) * 2.4, s = 1.5 + rand() * 1.5; b.roll(o.vx * .55 + Math.sin(a) * s, o.vz * .55 + Math.cos(a) * s); this.owner = null; o.lock = .38; o.stun = Math.max(o.stun, .16); o.bumpT = this.t; this.lastTouch = q; this.kickId++; this.pathT = 0; this.shot = null; this.target = null; q.T.st.tackles++; q.tackles++; q.rating += .08; q.duelT = this.t; this.emit('tackle', { team: q.T.i, p: q, q: o, soft: true });
+    const aid = this.isUser(q) ? this.help : 0, b = this.ball, a = Math.atan2(-nx, -nz) + (rand() - .5) * (2.4 - 1.2 * aid), s = (1.5 + rand() * 1.5) * (1 - .3 * aid); b.roll(o.vx * .55 + Math.sin(a) * s, o.vz * .55 + Math.cos(a) * s); this.owner = null; o.lock = .38; o.stun = Math.max(o.stun, .16 + .16 * aid); o.bumpT = this.t; this.lastTouch = q; this.kickId++; this.pathT = 0; this.shot = null; this.target = null; q.T.st.tackles++; q.tackles++; q.rating += .08; q.duelT = this.t; this.emit('tackle', { team: q.T.i, p: q, q: o, soft: true });
   },
   /** nobody has it and two are after it: they go shoulder to shoulder, and the weaker one is moved off his line */
   shoulder() {
