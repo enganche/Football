@@ -37,7 +37,7 @@ export const COMPS = {
 export const TABS = [['vn', 'Việt Nam', ['league', 'cup', 'second', 'super']], ['int', 'Quốc tế', ['group', 'nations', 'asia', 'wave', 'asean', 'summer']], ['abroad', 'Các nước', ['eng', 'esp', 'ita', 'ger', 'fra', 'bra', 'arg', 'usa', 'ksa', 'jpn', 'kor']]];
 export const ORDER = TABS.flatMap((t) => t[2]);
 /** where the final is played */
-export const FINAL = { league: 'arch', second: 'ring', cup: 'hangday', asia: 'pvf', asean: 'thongnhat', group: 'arch', wave: 'cliff', super: 'gold', summer: 'bowl', nations: 'trongdong' };
+export const FINAL = { league: 'arch', second: 'ring', cup: 'hangday', asia: 'pvf', asean: 'mydinh', group: 'arch', wave: 'cliff', super: 'gold', summer: 'bowl', nations: 'trongdong' };
 const drawn = {}, draw = (key, svg) => drawn[key] || (drawn[key] = URL.createObjectURL(new Blob([svg()], { type: 'image/svg+xml' })));
 export const markUrl = (id) => COMPS[id].art ? draw(id, () => markSvg(COMPS[id])) : `assets/comps/${id}.svg`, bgUrl = (id) => COMPS[id].art ? draw(id + '-bg', () => posterSvg(COMPS[id])) : `assets/comps/${id}-bg.svg`, cupUrl = (id) => `assets/comps/${id}-cup.webp`;
 export const compOf = (S) => S.id || S.type;

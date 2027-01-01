@@ -118,13 +118,23 @@ function sheet(id, size) {
   c = document.createElement('canvas'); c.width = c.height = size; const big = ras.get(id + 2048), g = c.getContext('2d', CPU); g.imageSmoothingQuality = 'high'; g.drawImage(big || im, 0, 0, size, size); /* the menu may have drawn this shirt already */ ras.set(key, c); if (ras.size > 7) ras.delete(ras.keys().next().value); return c;
 }
 
+/** what makes a plain shirt a referee's: collar with a placket, piping and cuffs, two chest pockets, a round badge on his left side, bands on the socks. The same places as on a club shirt (512 by 384, back at 512) */
+function officer(c, k) {
+  const line = (p, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }, fill = (p, col) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); }, t = k.trim;
+  for (const x of [0, 512]) { line([[x + 449, 128], [x + 390, 180]], t, 13); line([[x + 63, 128], [x + 122, 180]], t, 13); line([[x + 336, 26], [x + 348, 90], [x + 350, 206]], t, 5); line([[x + 176, 26], [x + 164, 90], [x + 162, 206]], t, 5); }
+  line([[708, 34], [740, 22], [768, 20], [796, 22], [828, 34]], t, 24); fill([[250, 60], [262, 60], [262, 138], [250, 138]], t); fill([[203, 24], [256, 62], [309, 24], [328, 46], [278, 104], [256, 74], [234, 104], [184, 46]], t); c.fillStyle = k.a; for (const y of [94, 116]) { c.beginPath(); c.arc(256, y, 3, 0, 7); c.fill(); }
+  for (const x of [184, 286]) { c.strokeStyle = 'rgba(0,0,0,.30)'; c.lineWidth = 2.5; c.strokeRect(x, 124, 46, 50); c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(x, 124, 46, 11); }
+  c.fillStyle = '#f4f6f8'; c.beginPath(); c.arc(309, 153, 15, 0, 7); c.fill(); c.fillStyle = '#123a7c'; c.beginPath(); c.arc(309, 153, 12, 0, 7); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.4 : 8, a = i * Math.PI / 5 - Math.PI / 2; c.lineTo(309 + Math.cos(a) * r, 153 + Math.sin(a) * r); } c.fill();
+  c.fillStyle = k.band; c.fillRect(386, 738, 130, 9); c.fillRect(386, 754, 130, 9);
+}
+
 export function paintPlayer(o, size = 1024) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const c = cv.getContext('2d', CPU); c.scale(size / 1024, size / 1024);
   const k = o.kit, R = rnd(o.seed || 1), skin = o.skin, deep = mix(skin, '#3a0f08', .28), lite = mix(skin, '#fff0dc', .16);
   const inkOn = (h) => lum(h) > .55 ? '#15181c' : '#ffffff';
   // shirt, shorts and socks: SVG artwork, or flat colour for the officials
-  const art = k.img && sheet(k.img, size); if (art) { c.drawImage(art, 0, 0, 1024, 1024); for (const x of [0, 256]) { c.fillStyle = k.shorts; for (const [p, q] of [[x - 1, 39], [x + 218, 39]]) { c.fillRect(p, 384, q, 216); } c.fillStyle = 'rgba(0,0,0,.10)'; c.fillRect(x - 1, 384, 39, 32); c.fillRect(x + 218, 384, 39, 32); } c.fillStyle = k.shorts2 || k.trim || k.a; c.fillRect(0, 588, 512, 12); } else { c.fillStyle = k.a; c.fillRect(0, 0, 1024, 384); c.fillStyle = k.shorts; c.fillRect(0, 384, 512, 216); c.fillStyle = k.socks; c.fillRect(386, 600, 130, 320); c.strokeStyle = k.trim; c.lineWidth = 11; for (const x of [256, 768]) { c.beginPath(); c.ellipse(x, 12, 44, 30, 0, 0, 7); c.stroke(); } }
+  const art = k.img && sheet(k.img, size); if (art) { c.drawImage(art, 0, 0, 1024, 1024); for (const x of [0, 256]) { c.fillStyle = k.shorts; for (const [p, q] of [[x - 1, 39], [x + 218, 39]]) { c.fillRect(p, 384, q, 216); } c.fillStyle = 'rgba(0,0,0,.10)'; c.fillRect(x - 1, 384, 39, 32); c.fillRect(x + 218, 384, 39, 32); } c.fillStyle = k.shorts2 || k.trim || k.a; c.fillRect(0, 588, 512, 12); } else { c.fillStyle = k.a; c.fillRect(0, 0, 1024, 384); c.fillStyle = k.shorts; c.fillRect(0, 384, 512, 216); c.fillStyle = k.socks; c.fillRect(386, 600, 130, 320); c.strokeStyle = k.trim; c.lineWidth = 11; if (k.ref) officer(c, k); else for (const x of [256, 768]) { c.beginPath(); c.ellipse(x, 12, 44, 30, 0, 0, 7); c.stroke(); } }
   for (const back of [false, true]) { // soft fabric shading over the print
     const x0 = back ? 512 : 0, g = c.createLinearGradient(x0 + 120, 0, x0 + 392, 0); for (const [q, v] of [[0, 0], [.12, .07], [.26, 0], [.74, 0], [.88, .07], [1, 0]]) g.addColorStop(q, `rgba(0,0,0,${v})`);
     c.fillStyle = g; c.fillRect(x0 + 120, 200, 272, 184); // no hard edges: a dark patch under the arm reads as a dent

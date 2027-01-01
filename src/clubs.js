@@ -9,7 +9,7 @@ DNI|Đồng Nai Cù Lao|Biên Hòa|Bức Tường Vàng|79|sleeves y g g|g y|lea
 BNQ|Bắc Ninh Quan Họ|Bắc Ninh|Sân Hội Lim|78|hoops p o w|p p|nonla
 HCO|Hà Nội Cờ Đỏ|Hà Nội|Sân Phố Hàng|86|band r y y|r r|torch|hangday
 SBN|Sài Gòn Bến Nghé|TP. Hồ Chí Minh|Sân Hợp Nhất|82|diag g w w|g w|ship|thongnhat`;
-const vn2 = `TNT|Thái Nguyên Trà|Thái Nguyên|Sân Đồi Chè|74|stripes G l w|G G|leaf
+const vn2 = `TNT|Thái Nguyên Trà|Thái Nguyên|Sân Thái Nguyên|74|stripes G l w|G G|leaf|thainguyen
 PTD|Phú Thọ Đất Tổ|Việt Trì|Sân Hùng Lô|75|zig m t t|m m|drum
 LAV|Long An Vàm Cỏ|Tân An|Sân Ven Sông|73|waves c w w|w c|boat
 NTT|Nha Trang Trầm|Nha Trang|Sân Hòn Chồng|75|fade b s w|b b|wave

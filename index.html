@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Chín Mươi</title>
-<meta name="description" content="Chín Mươi là game bóng đá 3D 11 đấu 11 chơi trên trình duyệt, theo lối EA FC, FIFA, PES và eFootball. Có đá nhanh, chung máy và chơi mạng tối đa bốn người, sự nghiệp huấn luyện viên và cầu thủ, học viện, 21 giải đấu có nhận diện riêng (Giải Ngoại Hạng Việt, Giải Hạng Nhất Việt, Cúp Việt Nam, giải vô địch của 11 nước, Cúp C1 và C2 Liên Châu, Cúp Quốc Tế, Cúp Châu Á, Cúp Đông Nam Á), luân lưu, thử thách mỗi ngày, Draft và chế độ sưu tầm thẻ ghép đội Đội Hình 90. 222 câu lạc bộ giả tưởng mang tên thành phố thật và 44 đội tuyển, logo và áo đấu riêng, phím theo kiểu FC Online, 15 sân lớn cùng sân nhà riêng cho từng đội, mặt cỏ sọc ngang đúng luật Ngoại hạng Anh. Chơi bằng bàn phím, tay cầm hoặc cảm ứng.">
+<meta name="description" content="Chín Mươi là game bóng đá 3D 11 đấu 11 chơi trên trình duyệt, theo lối EA FC, FIFA, PES và eFootball. Có đá nhanh, chung máy và chơi mạng tối đa bốn người, sự nghiệp huấn luyện viên và cầu thủ, học viện, 21 giải đấu có nhận diện riêng (Giải Ngoại Hạng Việt, Giải Hạng Nhất Việt, Cúp Việt Nam, giải vô địch của 11 nước, Cúp C1 và C2 Liên Châu, Cúp Quốc Tế, Cúp Châu Á, Cúp Đông Nam Á), luân lưu, thử thách mỗi ngày, Draft và chế độ sưu tầm thẻ ghép đội Đội Hình 90. 222 câu lạc bộ giả tưởng mang tên thành phố thật và 44 đội tuyển, logo và áo đấu riêng, phím theo kiểu FC Online, 17 sân lớn cùng sân nhà riêng cho từng đội, mặt cỏ sọc ngang đúng luật Ngoại hạng Anh. Chơi bằng bàn phím, tay cầm hoặc cảm ứng.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
@@ -24,8 +24,9 @@
   <canvas id="gl"></canvas>
   <div id="shade"></div>
   <div id="hud" hidden>
+    <div id="names"></div>
     <div class="score"><img id="cm" alt=""><time id="clock">00:00</time><img id="f0" class="sf" alt=""><span id="n0"></span><b id="s0">0</b><b id="s1">0</b><span id="n1"></span><img id="f1" class="sf" alt=""><em id="extra" hidden></em></div>
-    <button class="ibtn pausebtn" data-act="pause" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <button class="ibtn pausebtn" data-act="pause" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span class="bug" aria-hidden="true"><img src="/icons/mark.svg" alt="" width="433" height="240"><i>Trực tiếp</i></span></button>
     <div class="plate p0"><i class="pow"><u></u></i><b></b><span></span><i class="stam"><u></u></i></div>
     <div class="plate p1"><i class="pow"><u></u></i><b></b><span></span><i class="stam"><u></u></i></div>
     <canvas id="radar" width="324" height="212"></canvas>
@@ -39,7 +40,7 @@
     <div id="rep" hidden>Phát lại</div>
     <div id="swipe" hidden><svg preserveAspectRatio="none"></svg><p></p><div class="pm"><i></i><u></u></div></div>
     <div id="shouts" hidden></div>
-    <div id="touch" hidden><div class="pad"></div><div class="stick"><i></i></div><div class="btns"></div></div>
+    <div id="touch" hidden><div class="pad"></div><div class="stick"><b></b><i></i></div><div class="btns"></div></div>
     <div id="orders" hidden></div>
   </div>
   <div id="opener" hidden></div>

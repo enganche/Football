@@ -19,7 +19,7 @@ Mở http://localhost:5173.
 | `npm run lan` | Như trên, thêm địa chỉ để máy khác trong cùng mạng vào chơi |
 | `npm run build` | Đóng gói vào `dist/` |
 | `npm run preview` | Chạy bản đã đóng gói ở http://localhost:4173 |
-| `npm test` | Kiểm tra nhanh trận đấu, chiến thuật, trợ giúp và máy chủ (khoảng nửa phút) |
+| `npm test` | Kiểm tra nhanh trận đấu, chiến thuật, trợ giúp và máy chủ (khoảng nửa phút). `npm test -- <từ>` chỉ chạy mục có từ đó, `npm test -- 1/4` chạy một phần tư |
 | `npm run sim -- new 6 2` | Cho máy đá 6 trận ở mức 2 rồi in số liệu |
 
 Phòng chơi online, thử thách ngày và đội hình chia sẻ cần máy chủ Vite đang chạy (`dev`, `lan` hoặc `preview`). Nếu chỉ chép `dist/` lên một trang tĩnh thì các phần còn lại vẫn chơi được. Vercel cũng chạy theo cách này, nên bản trên Vercel không có phòng online và bảng chung. Tiến trình chơi lưu trong trình duyệt, bảng chung lưu ở `.data/boards.json`.
@@ -56,7 +56,11 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/comps.js`, `src/season.js` | 21 giải đấu và cách chạy một mùa |
 | `src/packs.js`, `src/tv.css` | Bộ đồ họa truyền hình của từng giải: bảng tỉ số, thẻ tiêu đề, bảng đội hình, kiểu chuyển cảnh, cổng ra sân, kiểu nhạc |
 | `src/intro.js`, `src/music.js` | Cảnh đầu trận và nhạc của nó. Nhạc giải và bài hát của các đội tuyển đều do code soạn, không phải quốc ca thật |
-| `src/grounds.js`, `src/stadium.js` | 15 sân có tên, 9 mẫu sân đổi màu theo đội nhà, và phần dựng hình |
+| `src/grounds.js`, `src/stadium.js` | 17 sân có tên, 9 mẫu sân đổi màu theo đội nhà, và phần dựng hình. Đường chạy điền kinh dài 400 m (`RUN`), mặt cỏ dừng ở mép trong của nó. Mười kiểu cắt cỏ (`MOWS`) và bốn màu cỏ (`TONES`), chọn được ở màn Sân |
+| `src/shapes.js`, `src/arenas.js` | Đường bao của khán đài (bầu dục nhiều cung, đa giác, thẳng); mái treo, lưng khán đài, lối ra, nhà và phố quanh các sân có đường chạy |
+| `src/marks.js`, `src/names.js` | Vòng dưới chân cầu thủ, đích chuyền, đường bóng khi đá phạt và phát bóng; tên trên đầu cầu thủ đang giữ bóng |
+| `src/touchline.js`, `src/wear.js` | Hai trọng tài biên và cờ; chọn áo cho hai đội và một trong tám màu áo trọng tài khác hẳn hai đội |
+| `src/thumbs.js` | Hình vẽ của các nút cảm ứng |
 | `src/load.js`, `src/shaders.js` | Màn hình tải, chia việc dựng sân thành từng phần nhỏ, giữ lại shader giữa các trận |
 | `src/ui.js`, `src/screens.js`, `src/main.js` | Giao diện và luồng game |
 | `src/platform.js`, `server/game-server.js` | Phòng online và bảng chung |

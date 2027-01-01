@@ -5,16 +5,14 @@ const AROUND = (MARK) => `varying vec3 vW;uniform sampler2D uN,uD;uniform float 
 ${MARK}
 /** b: leaves here, c: tufts; h: 0 at the root, 1 at the tip */
 vec3 lawn(vec2 P,float f,vec4 b,vec4 c,float h,out float L){
- float n1=texture2D(uN,P*.021).r,n2=texture2D(uN,P*.13).g,n3=texture2D(uN,P*.9*uG).b,near=clamp(1.-f*16.,0.,1.),mid=clamp(1.-f*4.,0.,1.);
- float inb=step(abs(P.x),55.5)*step(abs(P.y),37.);vec3 mw=mow(P+vec2((c.a-.5)*.05,0.),max(f,.05));vec2 vd=normalize(cameraPosition.xz-P+vec2(.001));float kd=mix(.45,1.,pow(abs(dot(vd,mw.yz)),.7));
- vec3 g=mix(uA,uB,.5+.38*mw.x*kd*inb);float l=dot(g,vec3(.25,.65,.10));g=mix(g,l*vec3(.52,1.24,.26),.55)*uGain;
- g*=.90+.20*n1;g*=.90+.20*n2;g*=1.+(c.a-.5)*.34*mid+(c.r-.42)*.30*mid+(n3-.5)*.22*mid;
- float dry=clamp((b.a-.62)*2.2,0.,1.)*near*.55+smoothstep(.55,.9,c.a*n2*1.7)*.30*mid;g=mix(g,l*vec3(1.30,1.22,.42),dry);
+ float n2=texture2D(uN,P*.13).g,n3=texture2D(uN,P*vec2(.109,.061)).b,near=clamp(1.-f*16.,0.,1.),mid=clamp(1.-f*4.,0.,1.),worn;
+ vec3 g=sward(P+(c.ar-.5)*.05,max(f,.05),normalize(cameraPosition.xz-P+vec2(.0001)),worn)*uGain;float l=dot(g,vec3(.25,.65,.10));
+ g*=1.+(c.a-.5)*.26*mid+(c.r-.42)*.24*mid+(n3-.5)*.30*(.7+.3*uG);
+ float dry=clamp((b.a-.62)*2.2,0.,1.)*near*.50;g=mix(g,l*vec3(1.30,1.22,.42),dry);
  g*=mix(1.,mix(.46,1.36,h),near);
- float worn=(exp(-pow(length((vec2(abs(P.x),P.y)-vec2(50.2,0.))*vec2(.55,.42)),2.))*.9+exp(-pow(length((vec2(abs(P.x),P.y)-vec2(41.5,0.))*.9),2.))*.6+exp(-pow((abs(P.y)-33.)*.9,2.))*.16)*(.4+n2)*uW+smoothstep(.62,.9,n1*n2*2.)*.22*uW*uW;
- g=mix(g,vec3(.19,.165,.075)*(.7+.6*b.r),clamp(worn*(1.25-h*.5*near),0.,.62));
+ g=mix(g,vec3(.19,.165,.075)*(.7+.6*b.r),clamp(worn*(1.25-h*.5*near),0.,.55));
  L=lines(P+(b.gb-.5)*.030*near,f)*mix(.93,.52+.55*smoothstep(.10,.55,h),near);g=mix(g,vec3(.80,.83,.79)*mix(1.,.80+.28*h,near),L);
- vec2 o=abs(P)-uR;if(max(o.x,o.y)>0.){g=mix(uS,uS*.82,n2)*(.92+.16*n3);L=1.;}
+ if(past(P)>0.){g=mix(uS,uS*.82,n2)*(.92+.16*n3);L=1.;}
  return g*(1.-.07*uWet);}
 /** light that shines through the leaves, when looking towards the sun */
 vec3 through(vec3 g,vec3 w,float L){float t=max(dot(normalize(w-cameraPosition),uSd),0.);return g*uSc*t*t*t*(1.-L);}
@@ -33,10 +31,10 @@ function leaves() {
 }
 const N = 15; // standing layers
 export class Turf {
-  /** g: {noise, fine, tone, wet, R}, mark: the shader that knows lines and mowing, sun: {dir, color}, a: surroundings (cloth.js) */
+  /** g: {noise, sow, wet, R}, mark: the shader that knows lines and mowing, sun: {dir, color}, a: surroundings (cloth.js) */
   constructor(g, mark, sun, aa) {
     const { S, B } = leaves(), t = this.tex = new THREE.DataTexture(B, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-    const T = g.tone, U = this.u = { uK: { value: g.fine ? 2 : 1 }, uA: { value: new THREE.Color(...T.a) }, uB: { value: new THREE.Color(...T.b) }, uW: { value: T.wear }, uG: { value: T.grain }, uR: { value: new THREE.Vector2(g.R[0], g.R[1]) }, uS: { value: new THREE.Color(g.R[2]) }, uSd: { value: sun.dir }, uSc: { value: sun.glow }, uNear: { value: 0 }, uGain: { value: sun.gain }, uWet: { value: g.wet ? 1 : 0 }, uC: { value: new THREE.Vector2() }, uH: { value: .024 }, uA2: { value: aa ? 1 : 0 } }, chunk = AROUND(mark);
+    const U = this.u = { ...g.sow, uR: { value: new THREE.Vector2(g.R[0], g.R[1]) }, uS: { value: new THREE.Color(g.R[2]) }, uV: { value: new THREE.Vector2(...(g.R[3] || [0, 0])) }, uSd: { value: sun.dir }, uSc: { value: sun.glow }, uNear: { value: 0 }, uGain: { value: sun.gain }, uWet: { value: g.wet ? 1 : 0 }, uC: { value: new THREE.Vector2() }, uH: { value: .024 }, uA2: { value: aa ? 1 : 0 } }, chunk = AROUND(mark);
     const own = () => ({ ...U, uN: { value: g.noise }, uD: { value: t } }), m = this.mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, own()); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
@@ -54,7 +52,7 @@ diffuseColor.rgb=lawn(P,f,kB,kC,kB.r/.85,L);float gr=1.-abs(normalize(vW-cameraP
       Object.assign(s.uniforms, own()); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying float vL;attribute float aL;uniform vec2 uC;uniform float uH;').replace('#include <begin_vertex>', 'vec3 transformed=vec3(position.x*SIZE+uC.x,aL*uH,position.z*SIZE+uC.y);vW=transformed;vL=aL;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL;uniform float uA2;\n' + chunk).replace('#include <color_fragment>', `#include <color_fragment>
 vec2 P=vW.xz;float f=max(length(fwidth(P))*.75,.0005),L,k=tall(P);if(k<=vL*.9)discard;
-vec2 o=abs(P)-uR;if(max(o.x,o.y)>0.)discard;vec4 kB=texture2D(uD,P*1.02),kC=texture2D(uD,turn(P)*.17);float h=kB.r*(.62+.75*kC.a)*k,w=max(fwidth(h),.02),al=clamp((h-vL*.92)/w+.5,0.,1.);if(al<mix(.5,.04,uA2))discard;
+if(past(P)>0.)discard;vec4 kB=texture2D(uD,P*1.02),kC=texture2D(uD,turn(P)*.17);float h=kB.r*(.62+.75*kC.a)*k,w=max(fwidth(h),.02),al=clamp((h-vL*.92)/w+.5,0.,1.);if(al<mix(.5,.04,uA2))discard;
 f=.004;diffuseColor=vec4(lawn(P,f,kB,kC,.10+.60*min(1.,vL/max(k,.15)),L),al);diffuseColor.rgb*=mix(vec3(1.40,1.22,1.50),vec3(1.33,1.17,1.45),smoothstep(.35,1.,k)); // measured: as bright as the flat grass around it`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec2 k=(kB.gb-.5)*.9;normal=normalize((viewMatrix*vec4(-k.x,1.,-k.y,0.)).xyz);}')
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse+=through(diffuseColor.rgb,vW,L)*(.3+vL);');

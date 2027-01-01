@@ -112,7 +112,7 @@ export const HIT = { curl: .30, chip: .26 };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), FPS = 40, PARTS = { h: 3, hr: 3, c: 3, L: 5, R: 5, a: 3, b: 3, hd: 2 };
 /** a turn that takes the pair (d0, n0) to (d, n): n is the side the joint bends round, so a knee stays a knee */
-function frame(d0, n0, d, n) { const M = (d, n) => { const y = d.clone().normalize(), x = n.clone().addScaledVector(y, -n.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y)); }; return new THREE.Quaternion().setFromRotationMatrix(M(d, n).multiply(M(d0, n0).transpose())); }
+export function frame(d0, n0, d, n) { const M = (d, n) => { const y = d.clone().normalize(), x = n.clone().addScaledVector(y, -n.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y)); }; return new THREE.Quaternion().setFromRotationMatrix(M(d, n).multiply(M(d0, n0).transpose())); }
 /** smooth curve through the poses that never swings past them */
 function curve(T, Y, t) { let i = 0; const n = T.length - 1; while (i < n - 1 && t > T[i + 1]) i++; const s = (k) => (Y[k + 1] - Y[k]) / (T[k + 1] - T[k]), m = (k) => { if (k <= 0 || k >= n) return 0; const a = s(k - 1), b = s(k); return a * b <= 0 ? 0 : 2 * a * b / (a + b); }, h = T[i + 1] - T[i], u = Math.max(0, Math.min(1, (t - T[i]) / h)), u2 = u * u, u3 = u2 * u; return Y[i] * (2 * u3 - 3 * u2 + 1) + m(i) * h * (u3 - 2 * u2 + u) + Y[i + 1] * (3 * u2 - 2 * u3) + m(i + 1) * h * (u3 - u2); }
 

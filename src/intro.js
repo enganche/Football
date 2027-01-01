@@ -84,7 +84,7 @@ export class Intro {
   /** right hand on the chest for as long as the anthem lasts */
   heart(r, dt, n) { if (n % 4 !== 3 && (!r.act || r.act.name !== 'h_badge')) r.play('h_badge', { right: 1, in: .5, out: .5, hold: true, start: .55, rate: .0001 }); }
   /** hand the players back to the match */
-  release() { for (const r of this.v.rigs.values()) { r.reset(); r.sx = undefined; r.out = false; r.set0 = 0; } for (const o of this.v.officials) { o.rig.reset(); o.rig.set0 = 0; o.vx = o.vz = 0; } this.set.visible = false; this.v.nearOn = undefined; this.v.close = false; this.v.focusX = this.v.focusZ = undefined; this.v.r.toneMappingExposure = this.v.st.T.exp; this.v.cut(); }
+  release() { for (const r of this.v.rigs.values()) { r.reset(); r.sx = undefined; r.out = false; r.set0 = 0; } for (const o of this.v.officials) { o.rig.reset(); o.rig.set0 = 0; o.rig.at = null; o.vx = o.vz = 0; } for (const a of this.v.lines) a.calm(); this.set.visible = false; this.v.nearOn = undefined; this.v.close = false; this.v.focusX = this.v.focusZ = undefined; this.v.r.toneMappingExposure = this.v.st.T.exp; this.v.cut(); }
 
   // ---- captions
   hide() { this.box.classList.remove('kick'); }
@@ -104,7 +104,7 @@ export class Intro {
   get left() { return this.shots.slice(Math.max(0, this.at) + 1).reduce((s, q) => s + q.d, 0) + (this.at < 0 ? 0 : this.shots[this.at].d - this.st); }
   begin(ink) {
     const f = this.o.fx, e = this.box, q = COMPS[this.comp]; e.style.cssText = `${q ? look(this.comp) + `;--bg:url(${new URL(bgUrl(this.comp), document.baseURI).href})` : '--ca:#c9f73f;--cb:#0b0f16;--cl:#fff;--cd:#223047;--ink2:#0b0f16;--w:Archivo,sans-serif;--ww:800;--ws:.9;--bg:none'};--h0:${this.kit[0].a};--h1:${this.kit[1].a};--g0:${ink(this.kit[0].a)};--g1:${ink(this.kit[1].a)}`;
-    e.dataset.comp = this.comp || 'own'; e.className = 'pre'; e.innerHTML = `<div class="tvs"></div><p class="skip">${this.o.touch ? 'Chạm để bỏ qua' : 'Bấm phím bất kỳ để bỏ qua'}</p>`; e.hidden = false; const v = this.v; for (const k of v.mark) k.ring.visible = k.tri.visible = false; for (const k of v.nxt) k.visible = false; v.arrow.visible = v.head.visible = v.aimDot.visible = v.tgt.visible = false; this.set.visible = this.shots.length > 2; this.next();
+    e.dataset.comp = this.comp || 'own'; e.className = 'pre'; e.innerHTML = `<div class="tvs"></div><p class="skip">${this.o.touch ? 'Chạm để bỏ qua' : 'Bấm phím bất kỳ để bỏ qua'}</p>`; e.hidden = false; const v = this.v; v.marks.hide(); v.aimDot.visible = false; this.set.visible = this.shots.length > 2; this.next();
   }
   next() { this.at++; this.st = 0; const q = this.shots[this.at]; if (!q) return this.end(); q.on(); }
   /** a cut inside the walk-out is a plain cut; between two parts of the show the competition's own wipe goes over the picture */
