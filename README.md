@@ -61,6 +61,9 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/marks.js`, `src/names.js` | Vòng dưới chân cầu thủ, đích chuyền, đường bóng khi đá phạt và phát bóng; tên trên đầu cầu thủ đang giữ bóng |
 | `src/touchline.js`, `src/wear.js` | Hai trọng tài biên và cờ; chọn áo cho hai đội và một trong tám màu áo trọng tài khác hẳn hai đội |
 | `src/thumbs.js` | Hình vẽ của các nút cảm ứng |
+| `src/flow.js`, `src/finger.js`, `src/trace.js` | Kiểu Chạm và vuốt: đọc ngón tay, hiểu một cú chạm hay vuốt nghĩa là gì (chạy được không cần màn hình), vòng và nét vẽ trên cỏ |
+| `src/practice.js`, `src/props.js`, `src/gear.js` | Tập tự do: bóng mới, đá phạt, phạt góc, phạt đền; dụng cụ tập đặt ở đâu và cản bóng ra sao; hình của dụng cụ |
+| `src/coach.js`, `src/gestures.js`, `public/assets/touch/` | Bài học đầu tiên sáu bước, bàn tay chỉ dẫn, và sáu ảnh thao tác chụp từ chính trận đấu |
 | `src/load.js`, `src/shaders.js` | Màn hình tải, chia việc dựng sân thành từng phần nhỏ, giữ lại shader giữa các trận |
 | `src/ui.js`, `src/screens.js`, `src/main.js` | Giao diện và luồng game |
 | `src/platform.js`, `server/game-server.js` | Phòng online và bảng chung |
@@ -108,6 +111,9 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Người của người chơi không tự xoạc:** máy chỉ tự đưa chân tranh bóng, muốn xoạc thì phải bấm nút Xoạc.
 - **Lao vào người cầm bóng là tranh bóng:** giữ cần và nút chạy về phía anh ta thì cầu thủ tự chậm lại đúng lúc và đưa chân, không chạy quá đà. Giữ nút ép thì vào sớm hơn. Mức trợ giúp giảm dần theo độ khó, tắt trợ giúp thì không có.
 - **Máy tự đổi cầu thủ khi phòng ngự:** mỗi đường chuyền của đối phương một lần. Cùng một người còn giữ bóng thì giữ nguyên, trừ khi người của bạn đã bị qua hoặc đứng quá xa và có đồng đội gần bóng hơn hẳn.
+- **Chạm và vuốt:** chọn ở Điều khiển hoặc Cài đặt. Giữ và kéo để chạy, chạm đồng đội để chuyền, chạm khoảng trống để chọc khe, vuốt về khung thành để sút, chạm người có bóng của đối phương để áp sát. Hai ngón dùng cùng lúc được. Kiểu Nút bấm vẫn là mặc định.
+- **Hướng sân:** Đội ta bên trái thì cả trận đội của bạn tấn công sang phải, mặc định trên điện thoại và máy tính bảng. Cố định thì hai đội đổi sân sau giờ nghỉ như thật. Chơi online, mỗi người có lựa chọn riêng; hai người chung một máy thì luôn đổi sân.
+- **Sân tập:** không tỉ số, không khán giả, không việt vị, không ăn mừng. Ghi bàn xong cầu thủ quay lại và có bóng mới sau 1,5 giây. Người giả, thủ môn và hậu vệ đổi trong menu Tạm dừng.
 - **Bài tập kỹ năng:** mỗi mức độ khó có thành tích riêng. Mốc sao là `stars` trong `DRILLS`.
 - **Lợi thế:** bị phạm lỗi mà đội vẫn còn bóng thì trọng tài cho đá tiếp tối đa 2,6 giây. Mất bóng thì thổi lại, thẻ rút ở lần bóng chết kế tiếp.
 - **Đánh biên và phạt góc:** cầu thủ cánh bám biên khi còn đường, tạt khi trong vòng cấm có người. Thủ môn chỉ ra bắt bóng bổng trong khoảng 6 đến 7 mét trước khung thành, xa hơn thì hai bên tranh chấp bằng đầu.

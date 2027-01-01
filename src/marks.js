@@ -8,10 +8,10 @@ const HEAT = [[0, 52, 214, 104], [.28, 126, 226, 62], [.46, 255, 222, 58], [.66,
 export const heat = (p) => { let i = 1; while (i < HEAT.length - 1 && p > HEAT[i][0]) i++; const a = HEAT[i - 1], b = HEAT[i], t = Math.max(0, Math.min(1, (p - a[0]) / (b[0] - a[0]))); return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; }, HOT = .84;
 export const SEAT = ['#ffe14a', '#35e0ff', '#ff7ad9', '#8dff6a'];
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, N = 40, WHITE = '#ffffff';
-const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
-const mat = (uniforms, vertexShader, fragmentShader, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, toneMapped: false, ...o });
+export const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+export const mat = (uniforms, vertexShader, fragmentShader, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, toneMapped: false, ...o });
 // z of the plane points where the man looks. kind 0: your man, 1: the next one, 2: who gets the pass
-const DISC_V = 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+export const DISC_V = 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 const DISC_F = `varying vec2 vP; uniform vec3 uC; uniform float uA, uK, uF, uT;
   float band(float r, float at, float h, float w) { return 1. - smoothstep(h, h + w, abs(r - at)); }
   void main() {
@@ -48,7 +48,7 @@ export class Marks {
   at(m, r, y) { m.visible = true; m.position.set(r.root.position.x, y, r.root.position.z); m.rotation.y = r.root.rotation.y; }
   /** rings: every frame, after the men have been placed */
   men(v, m, show, dt) {
-    for (let i = 0; i < SEAT.length; i++) this.ring[i].visible = this.next[i].visible = false; this.to.visible = false; if (!show) return;
+    for (let i = 0; i < SEAT.length; i++) this.ring[i].visible = this.next[i].visible = false; this.to.visible = false; if (!show || this.bare) return; // played by hand on the glass: trace.js draws what there is to see
     for (const T of m.teams) for (const S of T.seats) {
       const i = S.c.index || 0, p = S.a, r = p && !p.off && v.rigs.get(p), n = S.next && !S.next.off && !T.lock && m.phase === 'play' && S.next !== p && v.rigs.get(S.next); if (n) { this.at(this.next[i], n, .024); this.next[i].rotation.y = 0; }
       if (r) { const k = this.ring[i], u = k.material.uniforms.uF; if (this.who[i] !== p) { if (this.who[i]) u.value = 1; this.who[i] = p; } u.value = Math.max(0, u.value - dt * 3.4); this.at(k, r, .027); }
@@ -75,7 +75,7 @@ export class Marks {
   }
   /** the trail: every frame */
   trail(v, m, show, dt) {
-    const k = show && this.ball(m), L = this.line, S = this.shade, B = this.box; this.u.value = v.t % 1000; if (!k) { if (this.k) { L.visible = S.visible = B.visible = false; this.k = null; } return; }
+    const k = show && !this.bare && this.ball(m), L = this.line, S = this.shade, B = this.box; this.u.value = v.t % 1000; if (!k) { if (this.k) { L.visible = S.visible = B.visible = false; this.k = null; } return; }
     const fresh = !this.k || this.k.p !== k.p || this.k.type !== k.type; if (fresh) { this.look = 0; this.on = 0; } this.k = k; this.on = Math.min(1, this.on + dt * 4); if ((this.look -= dt) <= 0) { this.look = .09; this.q = this.plan(m, k); }
     const q = this.q, s = fresh ? null : this.s, e = 1 - Math.exp(-dt * 14), to = (a, b) => s ? lerp(a, b, e) : b; if (q.kind === 'shoot' || Math.abs(Math.atan2(Math.sin(q.a - k.a), Math.cos(q.a - k.a))) > .01) ; else q.a = k.a; /* between two looks the trail still turns with the stick */
     this.v0 = v.behind ? 1 : 1.5; const was = s || {}, a = s ? was.a + Math.atan2(Math.sin(q.a - was.a), Math.cos(q.a - was.a)) * Math.min(1, e * 1.6) : q.a; this.s = { a, L: to(was.L, q.L), h: to(was.h, q.P ? 0 : q.h), side: to(was.side, q.P ? 0 : q.side), end: to(was.end, q.end), real: to(was.real ?? (q.P ? 1 : 0), q.P ? 1 : 0) }; if (q.P) this.path = q.P;

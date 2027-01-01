@@ -29,7 +29,7 @@ export const Sound = {
   },
   /** one of the recordings called `kind`, never the same twice in a row; a new one takes over from the one before it. False when none has arrived */
   play(kind, g, { pan = 0, rate = 1, hi = 0, wait = 0, solo = kind } = {}) {
-    const L = FILES.filter((k) => real[k] && k.replace(/\d$/, '') === kind); if (!A || !L.length) return false; const P = L.length > 1 ? L.filter((k) => k !== last[kind]) : L, k = last[kind] = P[Math.floor(Math.random() * P.length)], t = A.currentTime + wait, s = A.createBufferSource(), G = A.createGain(); s.buffer = real[k]; s.playbackRate.value = rate * vary(.025); G.gain.value = g * vary(.08);
+    if (this.empty) return true; const L = FILES.filter((k) => real[k] && k.replace(/\d$/, '') === kind); if (!A || !L.length) return false; const P = L.length > 1 ? L.filter((k) => k !== last[kind]) : L, k = last[kind] = P[Math.floor(Math.random() * P.length)], t = A.currentTime + wait, s = A.createBufferSource(), G = A.createGain(); s.buffer = real[k]; s.playbackRate.value = rate * vary(.025); G.gain.value = g * vary(.08);
     const o = now[solo]; if (o) { o.gain.cancelScheduledValues(t); o.gain.setTargetAtTime(0, t, .25); } now[solo] = G; s.onended = () => { if (now[solo] === G) now[solo] = null; G.disconnect(); }; let from = s; if (hi) { from = A.createBiquadFilter(); from.type = 'lowpass'; from.frequency.value = hi; s.connect(from); } from.connect(G); G.connect(this.out(pan, 'crowd')); s.start(t); return true;
   },
   /** forty odd voices and a few hundred claps, mixed once in small portions so that no frame is held up */
@@ -53,8 +53,9 @@ export const Sound = {
   /** a page nobody looks at makes no noise and costs no battery */
   sleep(h) { if (!A) return; h ? A.suspend() : A.resume(); },
   /** the murmur of the stands; it breathes a little by itself. Called every frame, passed on a few times a second */
+  /** empty: nobody in the stands, as on a training day */
   bed(level, dt) {
-    if (!A) return; const t = A.currentTime; if (t - bedAt > .3 || Math.abs(level - bedL) > .12) { bedAt = t; bedL = level; if (!level) for (const k in now) if (now[k]) now[k].gain.setTargetAtTime(0, t, .3); /* back in the menu: no roar left over */ for (const k in crowd) crowd[k].g.gain.setTargetAtTime(crowd[k].base * level * vary(.16), t, .4); if (beds.bed) beds.bed.gain.setTargetAtTime(level * .55 * vary(.1), t, .5); if (beds.hot) beds.hot.gain.setTargetAtTime(Math.max(0, level - .5) * .75 * vary(.1), t, level > .8 ? .25 : 1.2); }
+    if (!A) return; if (this.empty) level = 0; const t = A.currentTime; if (t - bedAt > .3 || Math.abs(level - bedL) > .12) { bedAt = t; bedL = level; if (!level) for (const k in now) if (now[k]) now[k].gain.setTargetAtTime(0, t, .3); /* back in the menu: no roar left over */ for (const k in crowd) crowd[k].g.gain.setTargetAtTime(crowd[k].base * level * vary(.16), t, .4); if (beds.bed) beds.bed.gain.setTargetAtTime(level * .55 * vary(.1), t, .5); if (beds.hot) beds.hot.gain.setTargetAtTime(Math.max(0, level - .5) * .75 * vary(.1), t, level > .8 ? .25 : 1.2); }
     if (!asked && level > .1 && dt) this.load(); if (this.live && level > .1 && dt) { chantT -= dt; if (chantT < 0) { chantT = (real.chant1 ? 20 : 10) + Math.random() * 16; this.chant(level); } }
   },
   /** where a sound comes out: its group, and left or right in the picture */

@@ -6,13 +6,13 @@ export const keyOf = (id, level) => id + level;
 export const show = (d, v) => v == null ? '–' : d.low ? `${v.toFixed(1).replace('.', ',')} ${d.unit}` : d.n ? `${v} / ${d.n}` : `${v} đường`;
 export const total = (misc, level) => DRILLS.reduce((s, d) => s + starsOf(d, (misc.dr || {})[keyOf(d.id, level)]), 0);
 export class Trainer {
-  constructor(app, id) { this.a = app; this.D = new Drill(app.match, id); this.key = ''; this.cut(); this.draw(); }
+  constructor(app, id) { this.a = app; app.match.reach = app.touchOn && app.s.tctl === 'flow' ? 14 : 99; this.D = new Drill(app.match, id); this.key = ''; this.cut(); this.draw(); }
   get p() { return this.a.match.teams[0].active; }
   /** the keys beside the man, until he has shown that he knows them */
   get tips() { const D = this.D; return D.over || D.wait > 0 || D.n > 1 || D.score > 1 ? null : D.d.tips; }
   cut() { this.D.fresh = false; this.a.view.cut(); }
   draw() {
-    const D = this.D, d = D.d, clock = d.time ? Math.ceil(d.time - D.t) : d.low ? Math.floor(D.t) : null, say = this.sayT > 0 ? this.say : D.n + D.score < 1 ? this.a.touchOn && d.touch || d.tip : '', key = [D.n, D.score, clock, say].join(); if (key === this.key) return; this.key = key; const e = el(); e.hidden = false;
+    const D = this.D, d = D.d, clock = d.time ? Math.ceil(d.time - D.t) : d.low ? Math.floor(D.t) : null, say = this.sayT > 0 ? this.say : D.n + D.score < 1 ? this.a.touchOn && (this.a.s.tctl === 'flow' ? d.flow : d.touch) || d.tip : '', key = [D.n, D.score, clock, say].join(); if (key === this.key) return; this.key = key; const e = el(); e.hidden = false;
     const dots = d.n ? `<i class="dots">${Array.from({ length: d.n }, (_, k) => `<u class="${D.res[k] === undefined ? k === D.n ? 'now' : '' : D.res[k] ? 'on' : 'no'}"></u>`).join('')}</i>` : '', num = d.time ? `${D.score} đường, còn ${clock} giây` : d.low ? `${clock} giây` : `${D.score} / ${d.n}`;
     e.innerHTML = `${dots}<div><strong>${esc(d.name)}</strong><em>${num}</em>${say ? `<small class="${this.sayT > 0 ? this.bad ? 'bad' : 'good' : ''}">${esc(say)}</small>` : ''}</div><button data-act="drillend">Dừng</button>`;
   }

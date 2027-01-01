@@ -74,13 +74,14 @@ export const Aim = {
   // ------------------------------------------------------------ shots
   /** where on the goal, -1 .. 1. A stick that points at the goal means "shoot": the better corner is found for him. Pointed past a post it means that post */
   shotAim(p, i) {
+    if (i.aim !== undefined) return this.drawnAim(p, i.aim);
     const d = p.T.dir, b = this.ball, m = hyp(i.x, i.z), dx = Math.max(1, HX - b.x * d); if (!this.help) return m > .3 && Math.abs(i.z) > .25 ? cl(i.z * 1.02, -1, 1) * .95 : null; if (m < .3) return this.openCorner(p, 0);
     const f = i.x * d / m, u = i.z / m; if (f < -.35) return this.openCorner(p, Math.abs(u) > .5 ? Math.sign(u) * .5 : 0); const at = (b.z + u / Math.max(.2, f) * dx) / GH, want = Math.abs(u) < .2 ? cl(at, -1, 1) * .12 : cl(at, -1.6, 1.6) * .45 + Math.sign(u) * .28; return this.openCorner(p, want);
   },
   /** a shot hit first time, on the run or in the air, when the button was pressed before the ball arrived */
   strikeFirst(p, i, bf) {
     const b = this.ball, T = p.T, d = T.dir; if (this.owner || this.held || p.act || p.lock > 0 || p.stun > 0) return false; if (hyp(d * HX - p.x, p.z) > 30) return false; const age = this.t - this.pathAt; let q = null; for (const s of this.path) { const t = s.t - age; if (t < .1) continue; if (t > .3) break; if (s.y < 1.28 && hyp(s.x - p.x - p.vx * t * .85, s.z - p.z - p.vz * t * .85) < .82) { q = { x: s.x, y: s.y, z: s.z, t }; break; } } if (!q) return false;
-    const aim = this.shotAim(p, i), at = this.dirTo(q, { x: d * HX, z: (aim || 0) * GH }), turn = Math.abs(Math.atan2(Math.sin(p.yaw - Math.atan2(at[0], at[1])), Math.cos(p.yaw - Math.atan2(at[0], at[1])))); if (turn > 2.1) return false;
+    const aim = this.shotAim(p, this.meant(p, i, bf)), at = this.dirTo(q, { x: d * HX, z: (aim || 0) * GH }), turn = Math.abs(Math.atan2(Math.sin(p.yaw - Math.atan2(at[0], at[1])), Math.cos(p.yaw - Math.atan2(at[0], at[1])))); if (turn > 2.1) return false;
     this.startKick(p, 'shoot', q.t, at, () => { if (this.offside && this.offside.set.includes(p) && this.lastTouch.T === T) { this.gain(p); return; } this.shoot(p, aim, cl(this.shotPower(p, bf.power), .2, .7), this.t - (p.low ?? -9) < .5 || q.y > .6 ? 'low' : 'normal', { first: 1 }); }); p.first = this.t; return true;
   },
 };

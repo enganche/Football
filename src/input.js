@@ -28,7 +28,7 @@ export const pads = () => { try { return [...(navigator.getGamepads ? navigator.
 export function rumble(i, s, w, ms) { const p = pads()[i], v = p && p.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }).catch(() => {}); }
 
 // on-screen stick and buttons write here; coordinates are in stage space (see main.js for rotated phones)
-export const touch = { x: 0, y: 0, btn: {}, tap: {}, flick: {}, pk: null, reset() { this.pk = null; this.x = this.y = 0; this.btn = {}; this.tap = {}; this.flick = {}; this.onReset && this.onReset(); } };
+export const touch = { x: 0, y: 0, btn: {}, tap: {}, flick: {}, pk: null, /* played by hand (flow.js): the way to run on the pitch, a kick drawn on it, a man to take over */ dir: null, rel: null, pick: undefined, reset() { this.pk = this.dir = this.rel = null; this.pick = undefined; this.x = this.y = 0; this.btn = {}; this.tap = {}; this.flick = {}; this.onReset && this.onReset(); } };
 
 export class Controller {
   /** src: {keys?: layout, pad?: index, touch?: bool} */
@@ -54,14 +54,16 @@ export class Controller {
     // screen direction -> pitch direction
     const behind = this.o.camera() === 'pro' || (rs && (rs.type === 'penalty' || (rs.type === 'free' && Math.hypot(m.teams[rs.team].dir * 52.5 - rs.x, rs.z) < 32 && rs.x * m.teams[rs.team].dir > 18)));
     const d = rs && behind ? m.teams[rs.team].dir : (m.teams.find((t) => t.controller) || T).dir; const map = (x, y) => behind ? [-y * d, x * d] : [x, y]; [S.x, S.z] = map(r.x, r.y);
-    S.sprint = !!b.sprint; S.jockey = !!b.l2; if (b.r1) this.zT = this.time; if (b.l1) this.qT = this.time; S.finesse = !!b.r1; S.mod = !!b.l1; /* both keys often come up together: the modifier still counts */ S.second = !!b.r1; S.skill = b.skill && !p.skill;
+    if (this.src.touch && touch.dir) [S.x, S.z] = touch.dir; S.sprint = !!b.sprint; S.jockey = !!b.l2; if (b.r1) this.zT = this.time; if (b.l1) this.qT = this.time; S.finesse = !!b.r1; S.mod = !!b.l1; /* both keys often come up together: the modifier still counts */ S.second = !!b.r1; S.skill = b.skill && !p.skill;
     if (b.flair) { const way = r.x || r.y ? r.x.toFixed(1) + r.y.toFixed(1) : ''; if (!p.flair && !way) { S.skill = false; this.flairT = this.time; } else if (way && way !== this.way) { S.skill = true; this.flairT = 0; } else if (this.flairT && this.time - this.flairT > .16) { S.skill = true; this.flairT = 0; } } else if (this.flairT) { S.skill = true; this.flairT = 0; } this.way = r.x || r.y ? r.x.toFixed(1) + r.y.toFixed(1) : ''; // Shift, then an arrow: the move goes that way
     S.runCall = b.l1 && !p.l1 && own;
     for (const k of ACTS) { if (b[k] && !p[k]) { S.press[k] = true; this.t0[k] = this.time; this.ctx[k] = att; } if (b[k]) S.hold[k] = true; if (this.ctx[k] && (this.lost || loose && !high && (k === 'pass' || k === 'through' || !front))) this.ctx[k] = false; /* pressed to win the ball, or the ball got away meanwhile: the kick needs a press of its own */ if (!b[k] && p[k] && this.ctx[k]) { let btn = k, fl = touch.flick[k] || null; if (k === 'pass') { if (fl === 'up') btn = 'lob'; else if (fl === 'down') S.oneTwo = true; fl = null; } if (k === 'shoot' && fl === 'down') fl = 'right'; S.release = { btn, power: this.pw(k), flick: fl }; if (this.time - this.zT < .13) S.finesse = S.second = true; if (this.time - this.qT < .13) S.mod = true; } if (!b[k] && p[k]) touch.flick[k] = null; }
+    if (this.src.touch && touch.rel) { const q = touch.rel; touch.rel = null; if (att) S.release = q; }
     if (S.press.pass && own && ['shoot', 'lob'].some((k) => b[k] && p[k] && this.ctx[k])) { S.fake = true; delete S.press.pass; this.ctx.shoot = this.ctx.lob = this.ctx.pass = false; } // charging a shot, then a tap on pass: the leg comes back without the ball
     let pw = 0; this.charge = null; for (const k of ACTS) if (b[k] && this.ctx[k]) { const v = this.pw(k); if (v >= pw) { pw = v; this.charge = k; } } this.power = pw;
     if (b.sprint && !p.sprint) { if (this.time - this.lastSprint < .32) S.knock = lastKind !== 'touch'; this.lastSprint = this.time; } if (this.src.touch && touch.knock) { S.knock = true; touch.knock = false; }
     if ((b.swap && !p.swap || b.l1 && !p.l1 && !(this.src.keys && KEYS[this.src.keys].off && !this.l1x)) && !own && m.phase === 'play') m.switchPlayer(T, 0, 0, this);
+    if (this.src.touch && touch.pick !== undefined) { if (!own && m.phase === 'play') m.switchPlayer(T, 0, 0, this, touch.pick); touch.pick = undefined; }
     const rm = Math.hypot(r.rx, r.ry); if (rm > .65 && this.rs < .4) { if (own) S.skill = true; else if (m.phase === 'play') { const q = map(r.rx / rm, r.ry / rm); m.switchPlayer(T, q[0], q[1], this); } } this.rs = rm;
     if (touch.pk && this.src.pad !== undefined && !this.src.touch && !this.src.keys) {} else if (touch.pk && this.mineAt(m, m.rs)) { S.pk = touch.pk; touch.pk = null; }
     this.prev = b; this.state = S; if (this.src.keys) { const K = KEYS[this.src.keys]; for (const k in K) tap.delete(K[k]); tap.delete('ShiftRight'); } if (this.src.touch) touch.tap = {};
