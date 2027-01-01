@@ -42,6 +42,9 @@ Máy chủ này không có đăng nhập, chỉ nên dùng trong mạng nhà, kh
 | `src/drills.js`, `src/drillboard.js` | Sáu bài tập kỹ năng: luật và chấm sao ở file đầu (chạy được không cần màn hình), bảng điểm và kỷ lục ở file sau |
 | `src/physics.js` | Quỹ đạo và va chạm của bóng |
 | `src/view.js` và các file dựng hình | Three.js |
+| `src/gfx.js`, `src/cine.js` | Năm mức đồ họa và từng công tắc ở file đầu; các lớp hậu kỳ của mức Điện ảnh (bóng tiếp xúc, xóa phông, tông màu, tăng nét) ở file sau |
+| `src/cloth.js`, `src/turf.js`, `src/stand.js` | Chất liệu da và vải, mặt cỏ, khán giả của mức Điện ảnh |
+| `src/physique.js`, `src/player-model.js` | Thân người, áo và quần nặn lại từ lưới gốc ở file đầu (`TRUNK`, `LEGS` là số đo theo độ cao); sáu dáng người (`BUILD`), khuôn mặt, tóc và vẽ áo ở file sau |
 | `src/pose.js` | Trận đấu nói cho hình cầu thủ biết đang đứng, chạy hay làm gì |
 | `src/footing.js` | Giữ chân trên cỏ: bước chậm thì đặt từng chân, chạy thì chân chạm cỏ đứng yên tại chỗ |
 | `src/audio.js` | Âm thanh. Tiếng bóng và còi tạo bằng code, tiếng khán giả là bản thu thật. Hai nhóm có âm lượng riêng |
@@ -113,6 +116,7 @@ Sân nhà của đội viết là `mẫu@mã đội`, ví dụ `g28@bha`: mẫu 
 - **Sút xa:** trong khoảng 15 m sút dễ trúng, càng ra xa bóng càng tản và phần trợ giúp ngắm càng giảm, trừ cầu thủ có kỹ năng sút xa. Bóng bay lâu thì thủ môn đọc được, bước ngang nhảy bắt hoặc với tay cao hơn.
 - **Chiếu lại cơ hội:** bóng trúng cột, sượt khung thành hoặc bị cản phá rồi ra ngoài thì xem lại khoảng 3 giây, cách nhau ít nhất 50 giây, bỏ qua bằng nút bất kỳ. Không có khi chơi online. Tắt được trong Cài đặt.
 - **Máy yếu:** cầu thủ ngoài khung hình không được vẽ và chỉ cập nhật động tác một phần ba số khung (`cull` trong `src/view.js`). Ở chế độ Tự động, mức đồ họa mà máy phải hạ xuống được nhớ trong một tuần. Chọn lại Tự động để máy đoán lại từ đầu.
+- **Hiệu ứng cao cấp:** chín mục trong Đồ họa (`NEW` trong `src/gfx.js`): chất liệu da và áo, cỏ nổi khối, đèn bốn góc sân, bóng tiếp xúc, khán đài có chiều sâu, tông màu, tăng nét, xóa phông, nhòe khi lia máy. Bốn mức Thấp đến Rất cao để tất cả ở 0 nên hình không đổi; mức Điện ảnh bật hết; bật từng mục trên mức đang dùng cũng được. Chip yếu thì phần này được ẩn (`room`). Trận bị giật mà hạ độ phân giải chưa đủ thì game tạm tắt từng nhóm, nhóm nặng nhất trước (`SHED`), và bật lại khi bạn đổi một mục bất kỳ.
 
 ## Nguồn tiếng khán giả
 

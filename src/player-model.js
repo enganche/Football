@@ -23,6 +23,10 @@ export async function loadPlayerAssets(onProgress) {
     const Q = new Float32Array(q.length), H = new Float32Array(h.length);
     for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32000;
     for (let i = 0; i < h.length; i++) H[i] = h[i] / 10000;
+    // a knee folds to some 130 degrees at most; the slide had 170, which turned the kneecap inside out
+    for (let f = 0; f < Q.length; f += NB * 4) for (const l of LEGS) { const o = f + l[1] * 4, w = Q[o + 3], half = Math.acos(Math.min(1, Math.abs(w))); if (half > 1.0) { const to = 1.0 + .13 * (1 - Math.exp((1.0 - half) / .13)), k = Math.sin(to) / Math.sin(half); Q[o] *= k; Q[o + 1] *= k; Q[o + 2] *= k; Q[o + 3] = Math.sign(w || 1) * Math.cos(to);
+      // the thigh turns out by what the knee lost, so the shin lies under the other leg and not down in the grass
+      const j = f + l[0] * 4, a = (half - to) * -.85 * (l === LEGS[0] ? -1 : 1), s = Math.sin(a), c = Math.cos(a), x = Q[j], y = Q[j + 1], z = Q[j + 2], r = Q[j + 3]; Q[j] = x * c - z * s; Q[j + 1] = y * c + r * s; Q[j + 2] = z * c + x * s; Q[j + 3] = r * c - y * s; } }
     ANIM[k] = { ...c, Q, H, q: null, h: null };
   }
   ease(ANIM); const own = moves(m, ANIM.h_stand.Q); Object.assign(ANIM, own); // waiting players stand up; the tricks are drawn here
@@ -54,12 +58,19 @@ function decode(q) {
   return { n: q.n, p, nr: n, uv, i: b64(q.i, Uint8Array), w: b64(q.w, Uint8Array), ao: b64(q.ao, Uint8Array), f: b64(q.f, Uint16Array) };
 }
 // six head shapes: jaw width, chin, nose length, nose width, cheekbones, brow, face length (metres)
-const FACE = [[0, 0, 0, 0, 0, 0, 0], [.0050, .003, .001, .0012, .0015, .0022, .002], [-.0046, .0025, .0042, -.0010, -.0010, .0010, .006], [.0034, -.003, -.0024, .0030, .0040, -.0005, -.005], [-.0024, -.001, .0016, .0022, .0045, .0030, .001], [.0062, .005, .0036, .0006, -.0015, .0034, .003]], BUILD = [[-.0045, -.004, 1], [0, 0, 1], [.0075, .0095, 1]];
-const bell = (d, w) => Math.exp(-(d * d) / (w * w)), step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const FACE = [[0, 0, 0, 0, 0, 0, 0], [.0050, .003, .001, .0012, .0015, .0022, .002], [-.0046, .0025, .0042, -.0010, -.0010, .0010, .006], [.0034, -.003, -.0024, .0030, .0040, -.0005, -.005], [-.0024, -.001, .0016, .0022, .0045, .0030, .001], [.0062, .005, .0036, .0006, -.0015, .0034, .003]];
+// six bodies, metres added to the balanced one: chest, waist, hips, shoulders (sideways), arms, thighs, calves, neck; last: height.
+// One centimetre at the waist is the spread found among real players; the trunk follows one smooth line, so no build has dents
+const BUILD = [[-.006, -.007, -.006, -.006, -.004, -.005, -.003, -.002, 1], [0, 0, 0, 0, 0, 0, 0, 0, 1], [.007, .001, .003, .012, .007, .007, .004, .004, 1.01], [-.002, -.005, -.004, .003, -.003, -.004, -.003, -.001, 1.035], [.005, .005, .005, .003, .005, .010, .006, .003, .965], [.010, .006, .006, .015, .008, .010, .006, .005, 1.02]];
+export const heightOf = (b) => BUILD[b][8];
+const mixn = (a, b, t) => a + (b - a) * t, bell = (d, w) => Math.exp(-(d * d) / (w * w)), step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function shape(P, N, i, f, b) {
   const x = P[i], y = P[i + 1], z = P[i + 2], sx = Math.sign(x);
-  if (y > 1.53 && Math.abs(x) < .16) { const k = step(1.53, 1.58, y), side = Math.min(1, Math.abs(x) / .045), front = step(-.01, .07, z); P[i] += sx * k * side * (f[0] * bell(y - 1.612, .030) + f[4] * bell(y - 1.672, .022) * front); if (Math.abs(x) < .05) { P[i + 2] += f[2] * bell(x, .013) * bell(y - 1.672, .017) * step(.085, .105, z) + f[5] * bell(y - 1.724, .012) * step(.06, .09, z); P[i] += sx * f[3] * bell(Math.abs(x) - .014, .009) * bell(y - 1.660, .013) * step(.085, .1, z); } P[i + 1] -= f[1] * bell(y - 1.585, .020) * front + f[6] * step(1.70, 1.60, y) * front * .6; }
-  else if (y < 1.5) { const torso = Math.abs(x) < .2 && y > .9 ? 1 : 0, belly = torso ? bell(y - 1.08, .16) : 0, a = b[0] * step(.12, .3, y) * (1 - step(1.42, 1.5, y)) * (Math.abs(x) > .52 ? .3 : 1) + b[1] * belly * .5; P[i] += N[i] * a; P[i + 2] += N[i + 2] * a; }
+  if (y > 1.53 && Math.abs(x) < .16) { const k = step(1.53, 1.58, y), side = Math.min(1, Math.abs(x) / .045), front = step(-.01, .07, z); P[i] += sx * k * side * (f[0] * bell(y - 1.612, .030) + f[4] * bell(y - 1.672, .022) * front); if (Math.abs(x) < .05) { P[i + 2] += f[2] * bell(x, .013) * bell(y - 1.672, .017) * step(.085, .105, z) + f[5] * bell(y - 1.724, .012) * step(.06, .09, z); P[i] += sx * f[3] * bell(Math.abs(x) - .014, .009) * bell(y - 1.660, .013) * step(.085, .1, z); } P[i + 1] -= f[1] * bell(y - 1.585, .020) * front + f[6] * step(1.70, 1.60, y) * front * .6; const n = b[7] * bell(y - 1.545, .034); P[i] += N[i] * n; P[i + 2] += N[i + 2] * n; }
+  else if (y < 1.5) {
+    const X = Math.abs(x), arm = step(.17, .25, X) * step(.96, 1.02, y), trunk = (1 - arm) * step(.86, .96, y), leg = 1 - step(.86, .96, y), thin = 1 - step(1.42, 1.5, y);
+    const a = trunk * thin * (y > 1.1 ? mixn(b[1], b[0], step(1.1, 1.38, y)) : mixn(b[2], b[1], step(.86, 1.1, y))) + arm * b[4] * (1 - .8 * step(.50, .56, X)) + leg * (b[5] * step(.48, .62, y) + b[6] * bell(y - .36, .13)); P[i] += N[i] * a; P[i + 2] += N[i + 2] * a; if (arm > 0) P[i + 1] += N[i + 1] * a * arm;
+    P[i] += sx * b[3] * step(.05, .20, X) * step(1.0, 1.1, y) * (arm > 0 ? 1 : step(1.10, 1.40, y)); }
 }
 /** everything but the outline is the same for all faces and builds, so it is unpacked once and shared, on the graphics card too */
 function base(lod, hair) {
@@ -115,9 +126,9 @@ export function paintPlayer(o, size = 1024) {
   // shirt, shorts and socks: SVG artwork, or flat colour for the officials
   const art = k.img && sheet(k.img, size); if (art) { c.drawImage(art, 0, 0, 1024, 1024); for (const x of [0, 256]) { c.fillStyle = k.shorts; for (const [p, q] of [[x - 1, 39], [x + 218, 39]]) { c.fillRect(p, 384, q, 216); } c.fillStyle = 'rgba(0,0,0,.10)'; c.fillRect(x - 1, 384, 39, 32); c.fillRect(x + 218, 384, 39, 32); } c.fillStyle = k.shorts2 || k.trim || k.a; c.fillRect(0, 588, 512, 12); } else { c.fillStyle = k.a; c.fillRect(0, 0, 1024, 384); c.fillStyle = k.shorts; c.fillRect(0, 384, 512, 216); c.fillStyle = k.socks; c.fillRect(386, 600, 130, 320); c.strokeStyle = k.trim; c.lineWidth = 11; for (const x of [256, 768]) { c.beginPath(); c.ellipse(x, 12, 44, 30, 0, 0, 7); c.stroke(); } }
   for (const back of [false, true]) { // soft fabric shading over the print
-    const x0 = back ? 512 : 0, g = c.createLinearGradient(x0 + 120, 0, x0 + 392, 0); g.addColorStop(0, 'rgba(0,0,0,.20)'); g.addColorStop(.2, 'rgba(0,0,0,0)'); g.addColorStop(.8, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.20)');
-    c.fillStyle = g; c.fillRect(x0 + 120, 90, 272, 294);
-    const fold = (R() * 3 | 0) + (back ? 3 : 0); c.drawImage(once('fold' + fold, size, 512, 420, (c) => { const R = rnd(77 + fold), x0 = 0; for (let i = 0; i < 26; i++) { const yy = 180 + R() * 190, xx = x0 + 130 + R() * 230, w = 30 + R() * 70, dir = R() < .5 ? 1 : -1; const ye = yy + dir * (4 + R() * 18), th = 5 + R() * 9; for (const q of [1, .55]) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.032)' : 'rgba(255,255,255,.028)'; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 - th * q, xx + w, ye); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 + th * q, xx, yy); c.fill(); } } }), x0, 0, 512, 420);
+    const x0 = back ? 512 : 0, g = c.createLinearGradient(x0 + 120, 0, x0 + 392, 0); for (const [q, v] of [[0, 0], [.12, .07], [.26, 0], [.74, 0], [.88, .07], [1, 0]]) g.addColorStop(q, `rgba(0,0,0,${v})`);
+    c.fillStyle = g; c.fillRect(x0 + 120, 200, 272, 184); // no hard edges: a dark patch under the arm reads as a dent
+    const fold = (R() * 3 | 0) + (back ? 3 : 0); c.drawImage(once('fold' + fold, size, 512, 420, (c) => { const R = rnd(77 + fold), x0 = 0; for (let i = 0; i < 26; i++) { const yy = 180 + R() * 190, xx = x0 + 130 + R() * 230, w = 30 + R() * 70, dir = R() < .5 ? 1 : -1; const ye = yy + dir * (4 + R() * 18), th = 5 + R() * 9; for (const q of [1, .55]) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.014)' : 'rgba(255,255,255,.014)'; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 - th * q, xx + w, ye); c.quadraticCurveTo(xx + w / 2, yy + dir * 14 + th * q, xx, yy); c.fill(); } } }), x0, 0, 512, 420);
   }
   const nc = k.num || inkOn(k.a), out = lum(nc) > .5 ? 'rgba(0,0,0,.38)' : 'rgba(255,255,255,.55)';
   c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
@@ -194,7 +205,7 @@ export class Rig {
     this.mat = new THREE.MeshStandardMaterial({ map: opts.map, vertexColors: true, roughness: .78, metalness: 0, side: THREE.DoubleSide });
     this.meshes = {};
     for (const l of ['hi', 'lo']) { const m = new THREE.SkinnedMesh(playerGeometry(l, opts.hairStyle, opts.face || 0, opts.build ?? 1), this.mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.bind(this.skeleton, new THREE.Matrix4()); this.root.add(m); this.meshes[l] = m; }
-    this.setLod('lo'); this.scale = opts.scale || 1; this.root.scale.setScalar(this.scale);
+    this.setLod('lo'); this.scale = (opts.scale || 1) * heightOf(opts.build ?? 1); this.root.scale.setScalar(this.scale);
     this.P = new Float32Array(NB * 4); this.T = new Float32Array(NB * 4); this.H = new Float32Array(3); this.TH = new Float32Array(3);
     this.from = null; this.phase = Math.random(); this.idleT = Math.random() * 3; this.act = null; this.fade = 0; this.loco = { v: 0 }; this.headYaw = 0; this.reset();
   }

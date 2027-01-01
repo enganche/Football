@@ -88,8 +88,9 @@ export function look(R, pos) {
   const sk = Math.min(6, Math.floor(Math.pow(R(), .9) * 7)), dark = sk > 3, D = KIND[pos];
   const f = R(), left = pos === 'LB' ? .9 : pos === 'LM' ? .65 : pos === 'LW' ? .45 : pos === 'RW' ? .4 : pos === 'RM' ? .3 : pos === 'RB' ? .06 : .22; return { foot: f < left ? 'L' : 'R', skin: SK[sk], hairStyle: dark ? ['buzz', 'curly', 'afro', 'crop', 'bald', 'curly', 'buzz'][Math.floor(R() * 7)] : HAIRS[Math.floor(R() * 10)], hairColor: dark ? HC[Math.floor(R() * 2)] : HC[Math.floor(R() * 7)], beard: R() < .45 ? .25 + R() * .7 : 0, boots: BOOT[Math.floor(R() * 8)], scale: (pos === 'GK' || pos === 'CB' ? 1.03 : D === 'w' || D === 'f' ? .975 : 1) + (R() - .5) * .05, longSleeve: pos === 'GK' || R() < .16 };
 }
-/** six faces and three builds, fixed by the seed unless chosen */
-export const faceOf = (p) => p.face ?? Math.abs((p.seed || 1) * 13 + 5) % 6, buildOf = (p) => p.build ?? (/GK|CB/.test(p.pos) ? [1, 2, 2, 1][(p.seed || 0) % 4] : [0, 1, 1, 0, 2][(p.seed || 0) % 5]);
+/** six faces and six builds, fixed by the seed unless chosen: tall men and heavy men at the back, light ones on the wings */
+const BODY = { GK: [3, 5, 1, 2], CB: [5, 2, 3, 1, 2], FB: [0, 1, 4, 1, 2], W: [0, 4, 1, 0, 3], M: [1, 4, 0, 2, 1, 3], ST: [2, 5, 1, 3, 4, 0] };
+export const faceOf = (p) => p.face ?? Math.abs((p.seed || 1) * 13 + 5) % 6, buildOf = (p) => { if (p.build !== undefined && p.build !== null) return p.build; const q = p.pos || '', L = BODY[/^(GK|CB|ST)$/.test(q) ? q : /^[LR]W?B$/.test(q) ? 'FB' : /^[LR][WM]$/.test(q) ? 'W' : q === 'CF' ? 'ST' : 'M']; return L[Math.abs(p.seed || 0) % L.length]; };
 export const LOOKS = { skin: SK, hair: HC, style: ['crop', 'quiff', 'curly', 'afro', 'long', 'buzz', 'bald'], boots: BOOT.slice(0, 6) };
 /** Attributes for a position, given a club's attack, midfield and defence level. */
 export function attrs(R, pos, A, M, De, drop = 0, spread = 9) {
