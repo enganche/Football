@@ -49,7 +49,9 @@ async function render(q, seed, len) {
   });
   const B = await new Promise((ok, no) => { c.oncomplete = (e) => ok(e.renderedBuffer); const p = c.startRendering(); if (p && p.then) p.then(ok, no); }); let top = 0, sum = 0; const n = Math.floor(SR * len); for (let k = 0; k < 2; k++) { const D = B.getChannelData(k); for (let i = 0; i < D.length; i++) { const v = Math.abs(D[i]); if (v > top) top = v; if (i < n) sum += v * v; } } B.even = Math.min(.12 / Math.sqrt(sum / n / 2 || 1), .8 / (top || 1)); return B;
 }
-let now = null, ask = 0;
+let now = null, ask = 0, began = null;
+/** recordings (final.js): made as loud as the tunes */
+const files = new Map(), fetched = (url) => { let j = files.get(url); if (!j) { const A = Sound.ctx(); if (!A) return Promise.resolve(null); j = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => { const p = A.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(no); })).then((B) => { const D = B.getChannelData(0); let sum = 0, top = 0; for (let i = 0; i < D.length; i += 7) { sum += D[i] * D[i]; top = Math.max(top, Math.abs(D[i])); } B.even = Math.min(.13 / Math.sqrt(sum / (D.length / 7) || 1), .95 / (top || 1)); return B; }).catch(() => { files.delete(url); return null; }); files.set(url, j); } return j; };
 const want = (kind, id, len) => { const k = kind + id + len; let j = cache.get(k); if (!j) { const q = kind === 'anthem' ? HYMNS[MOOD[id] || Object.keys(HYMNS)[Math.floor(dice('mood' + id)() * 4)]] : TUNES[kind]; j = render(q, kind + id, len).catch(() => null); if (cache.size > 7) cache.delete(cache.keys().next().value); cache.set(k, j); } return j; };
 export const Music = {
   /** have a tune ready before it is needed */
@@ -59,6 +61,13 @@ export const Music = {
   async run(f, kind, id, len, g) {
     const A = Sound.ctx(); if (!A || !Sound.on) return; const n = ++ask, B = await f(kind, id, len); if (!B || n !== ask) return; this.fade(.25); const s = A.createBufferSource(), G = A.createGain(), t = A.currentTime, e = t + len; s.buffer = B; G.gain.setValueAtTime(g * B.even, t); G.gain.setValueAtTime(g * B.even, Math.max(t, e - .2)); G.gain.linearRampToValueAtTime(0, e + 1.3); s.connect(G); G.connect(Sound.bus('music')); s.start(); now = G; s.onended = () => { if (now === G) now = null; G.disconnect(); };
   },
+  load(url) { fetched(url); },
+  /** part of a recording: from, and how many seconds before it fades away */
+  async file(url, from, len, g = 1) {
+    const A = Sound.ctx(); if (!A || !Sound.on) return; const n = ++ask, B = await fetched(url); if (!B || n !== ask) return; this.fade(.35); const s = A.createBufferSource(), G = A.createGain(), t = A.currentTime, e = t + len; s.buffer = B; G.gain.setValueAtTime(g * B.even, t); G.gain.setValueAtTime(g * B.even, e); G.gain.linearRampToValueAtTime(0, e + 1.1); s.connect(G); G.connect(Sound.bus('music')); s.start(t, from); s.stop(e + 1.2); now = G; began = { G, t, from }; s.onended = () => { if (now === G) now = null; G.disconnect(); };
+  },
+  /** seconds into the recording that is playing, or null */
+  at() { const A = Sound.ctx(); return A && began && now === began.G ? A.currentTime - began.t + began.from : null; },
   fade(d) { const A = Sound.ctx(); if (now && A) { const t = A.currentTime; now.gain.cancelScheduledValues(t); now.gain.setTargetAtTime(0, t, d); now = null; } },
   stop() { ask++; this.fade(.12); },
 };

@@ -39,7 +39,7 @@ export const ORDER = TABS.flatMap((t) => t[2]);
 /** where the final is played */
 export const FINAL = { league: 'arch', second: 'ring', cup: 'hangday', asia: 'pvf', asean: 'mydinh', group: 'arch', wave: 'cliff', super: 'gold', summer: 'bowl', nations: 'trongdong' };
 const drawn = {}, draw = (key, svg) => drawn[key] || (drawn[key] = URL.createObjectURL(new Blob([svg()], { type: 'image/svg+xml' })));
-export const markUrl = (id) => COMPS[id].art ? draw(id, () => markSvg(COMPS[id])) : `assets/comps/${id}.svg`, bgUrl = (id) => COMPS[id].art ? draw(id + '-bg', () => posterSvg(COMPS[id])) : `assets/comps/${id}-bg.svg`, cupUrl = (id) => `assets/comps/${id}-cup.webp`;
+export const markUrl = (id) => COMPS[id].mark ? COMPS[id].mark : COMPS[id].art ? draw(id, () => markSvg(COMPS[id])) : `assets/comps/${id}.svg`, bgUrl = (id) => COMPS[id].art ? draw(id + '-bg', () => posterSvg(COMPS[id])) : `assets/comps/${id}-bg.svg`, cupUrl = (id) => `assets/comps/${id}-cup.webp`;
 export const compOf = (S) => S.id || S.type;
 /** inline style: the colours and type of a competition as CSS variables */
 export const look = (id) => { const q = COMPS[id]; return q ? `--ca:${q.c[1]};--cb:${q.c[0]};--cl:${q.c[2]};--cd:${q.c[3]};--ink2:${dark(q.c[1]) ? '#fff' : '#10131a'};--w:'${q.face[0]}',Archivo,sans-serif;--ww:${q.face[1]};--ws:${q.size || 1}` : ''; };

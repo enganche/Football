@@ -8,9 +8,11 @@ const V = ['home', 'away', 'gk'], CLUBS = ['own', ...ALL.filter((t) => !t.em).ma
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 // sides from the tables have no picture files: theirs are drawn in code the first time they are asked for
 const made = {}, blob = (key, svg) => made[key] || (made[key] = URL.createObjectURL(new Blob([svg()], { type: 'image/svg+xml' }))), drawn = (id) => { const t = teamById(id); return t && t.em ? t : null; };
-export const crestUrl = (id) => { const t = drawn(id); return t ? blob('c' + id, () => crestSvg(t)) : `assets/crests/${id}.svg`; };
-export const shirtUrl = (img) => { const [id, v] = img.split('-'), t = drawn(id); return t ? blob('s' + img, () => shirtSvg(t, v)) : `assets/shirts/${img}.svg`; };
-const kitUrl = (c, v) => { const t = drawn(c); return t ? blob('k' + c + v, () => kitSvg(t, v)) : `assets/kits/${c}-${v}.svg`; };
+/** pictures that came as files (final.js) */
+const pic = (id, k) => { const t = teamById(id); return t && t.pic && t.pic[k] ? 'assets/final/' + t.pic[k] : ''; };
+export const crestUrl = (id) => { const p = pic(id, 'crest'); if (p) return p; const t = drawn(id); return t ? blob('c' + id, () => crestSvg(t)) : `assets/crests/${id}.svg`; };
+export const shirtUrl = (img) => { const [id, v] = img.split('-'), p = pic(id, v); if (p) return p + '-shirt.webp'; const t = drawn(id); return t ? blob('s' + img, () => shirtSvg(t, v)) : `assets/shirts/${img}.svg`; };
+const kitUrl = (c, v) => { const p = pic(c, v); if (p) return p + '.webp'; const t = drawn(c); return t ? blob('k' + c + v, () => kitSvg(t, v)) : `assets/kits/${c}-${v}.svg`; };
 const badge = {}, wantCrest = (id) => badge[id] || (badge[id] = load(crestUrl(id)).then((i) => { crest[id] = i; }, () => { delete badge[id]; }));
 export const crestImg = (id) => { if (!crest[id] && drawn(id)) wantCrest(id); return crest[id]; }, kitImg = (id) => kit[id];
 export const putKit = (k, i) => { kit[k] = i; };

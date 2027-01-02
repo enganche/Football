@@ -7,11 +7,12 @@ import { packOf } from './packs.js';
 import { crestUrl, compArt, flagUrl, flagImg } from './art.js';
 import { ground } from './grounds.js';
 import { TIMES } from './stadium.js';
-import { makeTrophy } from './trophy.js';
+import { makeTrophy, calmDown } from './trophy.js';
 import { danger } from './roles.js';
 import { NATIONS } from './cards.js';
 import { retire } from './shaders.js';
 import { Music } from './music.js';
+import { skipper } from './teams.js';
 
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const nat = (t) => t.lg === 'nat' && t.nat !== undefined, cvs = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
@@ -26,7 +27,7 @@ export class Intro {
     this.v = view; this.m = match; this.o = o; const fx = o.fx, h = fx.home ? 1 : 0; this.comp = fx.comp || ''; this.pack = packOf(this.comp); this.side = [match.teams[h], match.teams[1 - h]]; this.kit = [o.kits[h], o.kits[1 - h]]; this.anthem = this.side.every((T) => nat(T.src)); this.t = this.st = 0; this.at = -1; this.over = false; this.box = o.box;
     // captain next to the referee, then the keeper, then the others
     this.tall = view.cam.aspect < 1; this.tunes();
-    this.row = this.side.map((T) => { const L = T.players.filter((p) => !p.off), c = L.find((p) => p.k === 6) || L[0], g = L.find((p) => !p.k); return [c, g, ...L.filter((p) => p !== c && p !== g)].filter(Boolean).map((p) => ({ p, get r() { return view.rigs.get(p); } })); });
+    this.row = this.side.map((T) => { const L = T.players.filter((p) => !p.off), c = L.find(skipper) || L[0], g = L.find((p) => !p.k); return [c, g, ...L.filter((p) => p !== c && p !== g)].filter(Boolean).map((p) => ({ p, get r() { return view.rigs.get(p); } })); });
     this.star = this.side.map((T) => { const p = danger(T)[0] || T.players[9]; return { p, get r() { return view.rigs.get(p); } }; }); this.shots = o.level > 1 ? this.full() : this.brief(); this.build();
   }
   /** the tunes are written while the loading screen is still up */
@@ -47,7 +48,7 @@ export class Intro {
     // on the grass
     if (this.anthem) this.flags = this.side.map((T, i) => { const im = flagImg(T.src.nat), t = tex(cvs(480, 320, (g, w, h) => { if (im) g.drawImage(im, 0, 0, w, h); else { g.fillStyle = this.kit[i].a; g.fillRect(0, 0, w, h); } })), g = new THREE.PlaneGeometry(10.5, 7, 21, 14); g.rotateX(-Math.PI / 2); const k = add(g, mat({ map: t, roughness: .95 }), i ? 8.4 : -8.4, .1, 3.2); k.castShadow = false; return k; });
     const round = tex(cvs(512, 512, (g, w) => { const r = w / 2; g.beginPath(); g.arc(r, r, r - 2, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 22; g.strokeStyle = a; g.beginPath(); g.arc(r, r, r - 24, 0, 7); g.stroke(); g.lineWidth = 5; g.strokeStyle = l; g.beginPath(); g.arc(r, r, r - 46, 0, 7); g.stroke(); if (mark) g.drawImage(mark, r - 150, r - 150, 300, 300); else { g.fillStyle = a; g.font = '800 210px "Archivo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('90', r, r + 14); } })), dk = new THREE.CircleGeometry(this.anthem ? 3 : 8.6, 48); dk.rotateX(-Math.PI / 2); this.mat = add(dk, mat({ map: round, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }), 0, .03, this.anthem ? 3.2 : 0); this.mat.castShadow = false;
-    if (this.o.fx.final && this.comp) { const s = new THREE.Group(), base = add(new THREE.CylinderGeometry(.27, .33, 1.02, 24), mat({ color: c, roughness: .4 }), 0, .51, 0), rim = add(new THREE.CylinderGeometry(.29, .29, .05, 24), mat({ color: a, roughness: .3, metalness: .6 }), 0, 1.02, 0), cup = makeTrophy(this.comp, this.v.r); cup.scale.setScalar(1.25); cup.position.y = 1.04; cup.traverse((k) => { if (k.isMesh) { k.castShadow = true; this.junk.push(k.geometry, k.material); } }); s.add(base, rim, cup); s.position.set(0, 0, 19.6); G.add(s); this.trophy = s; this.cupMesh = cup; }
+    if (this.o.fx.final && this.comp) { const s = new THREE.Group(), base = add(new THREE.CylinderGeometry(.27, .33, 1.02, 24), mat({ color: c, roughness: .4 }), 0, .51, 0), rim = add(new THREE.CylinderGeometry(.29, .29, .05, 24), mat({ color: a, roughness: .3, metalness: .6 }), 0, 1.02, 0), cup = makeTrophy(this.comp, this.v.r, q.ribbons); if (q.ribbons) calmDown(cup); cup.scale.setScalar(1.25); cup.position.y = 1.04; cup.traverse((k) => { if (k.isMesh) { k.castShadow = true; this.junk.push(k.geometry, k.material); } }); s.add(base, rim, cup); s.position.set(0, 0, 19.6); G.add(s); this.trophy = s; this.cupMesh = cup; }
   }
 
   // ---- shots: d seconds, on() once, pose(dt, u, t) for the people, cam(u, t) -> [from, to, angle]
@@ -96,7 +97,7 @@ export class Intro {
   hymn(T) { return `<div class="hy"><img src="${flagUrl(T.nat)}" alt=""><div><span>Hát quốc ca</span><b>${esc(T.name)}</b></div><i></i><i></i><i></i><i></i><i></i></div>`; }
   sheetCard(i) {
     const T = this.side[i], g = (r) => r === 'GK' ? 0 : /B$/.test(r) ? 1 : /M$/.test(r) && !/^[LR]M|AM$/.test(r) ? 2 : /^[LR]M|AM$/.test(r) ? 3 : 4, L = T.players.filter((p) => !p.off), rows = [0, 1, 2, 3, 4].map((k) => L.filter((p) => g(p.role) === k).sort((a, b) => a.fz - b.fz)).filter((q) => q.length), s = this.star[i].p;
-    const one = (p) => `<li style="--x:${(50 + p.fz * 44).toFixed(1)}%;--y:${cl(88 - (p.k ? (p.fx + 1) / 1.6 * 82 : -4), 4, 92).toFixed(1)}%"${p.k === 6 ? ' class="c"' : ''}><i>${p.info.number}</i><b>${esc(p.info.name)}</b></li>`;
+    const one = (p) => `<li style="--x:${(50 + p.fz * 44).toFixed(1)}%;--y:${cl(88 - (p.k ? (p.fx + 1) / 1.6 * 82 : -4), 4, 92).toFixed(1)}%"${skipper(p) ? ' class="c"' : ''}><i>${p.info.number}</i><b>${esc(p.info.name)}</b></li>`;
     return `<div class="sh l-${this.pack.sheet} sd${i}" style="--k:var(--h${i});--kf:var(--g${i})"><div class="thd"><img src="${crestUrl(T.src.id)}" alt=""><b>${esc(T.src.name)}</b><span>${esc(T.form)}</span></div><div class="xi">${rows.map((q) => `<ul>${q.map(one).join('')}</ul>`).join('')}</div><div class="tbn"><span>Dự bị</span>${T.bench.slice(0, 7).map((p) => `${p.number} ${esc(p.name)}`).join(', ')}</div></div><div class="sr sd${i}" style="--k:var(--h${i});--kf:var(--g${i})"><i>${s.info.number}</i><b>${esc(s.info.name)}</b><span>${esc(s.mi.role.name)}</span></div>`;
   }
 
@@ -109,11 +110,13 @@ export class Intro {
   next() { this.at++; this.st = 0; const q = this.shots[this.at]; if (!q) return this.end(); q.on(); }
   /** a cut inside the walk-out is a plain cut; between two parts of the show the competition's own wipe goes over the picture */
   frame(dt) {
-    let q = this.shots[this.at]; this.t += dt; this.st += dt; const to = this.shots[this.at + 1], plain = !to || (q.tag === 'flag' && to.tag === 'sing'); if (!plain && !this.wi && this.st > q.d - .24) { this.wi = 1; this.o.wipe(1); }
+    let q = this.shots[this.at]; this.t += dt; this.st += dt; if (q.sync !== undefined) { const a = Music.at(); if (a !== null) this.st = Math.max(this.st, a - q.sync); } const to = this.shots[this.at + 1], plain = !to || (q.tag === 'flag' && to.tag === 'sing'); if (!plain && !this.wi && this.st > q.d - .24) { this.wi = 1; this.o.wipe(1); }
     if (this.st >= q.d) { this.next(); if (this.over) return; q = this.shots[this.at]; this.wi = 0; if (!plain) this.o.wipe(0); } const v = this.v, u = cl(this.st / q.d, 0, 1); if (q.live) { v.frame(dt, 1); return; }
-    v.t += dt; v.fn++; v.dt = dt; const dim = this.pack.dim && q.tag === 'title' && v.st.night ? lerp(.22, 1, ease(cl((this.st - .3) / 1.5, 0, 1))) : 1; v.r.toneMappingExposure = v.st.T.exp * dim; if (this.gate) this.gate.visible = q.tag === 'walk'; if (this.mat) this.mat.visible = !/cup|sheet/.test(q.tag); if (this.trophy) { this.trophy.visible = /walk|cup/.test(q.tag); q.tag === 'walk' ? this.trophy.position.set(-2.7, 0, 16.2) : this.trophy.position.set(0, 0, 19.6); } if (this.flags) this.flags.forEach((f, i) => { f.visible = q.tag !== 'sheet' && q.tag !== 'walk'; if (f.visible && q.tag === 'flag') this.ripple(f, i); });
+    v.t += dt; v.fn++; v.dt = dt; const dim = this.pack.dim && q.tag === 'title' && v.st.night ? lerp(.22, 1, ease(cl((this.st - .3) / 1.5, 0, 1))) : 1; v.r.toneMappingExposure = v.st.T.exp * dim; this.stage(q); if (this.flags) this.flags.forEach((f, i) => { f.visible = q.tag !== 'sheet' && q.tag !== 'walk'; if (f.visible && q.tag === 'flag') this.ripple(f, i); });
     q.pose(dt, u, this.st); v.ball.position.set(0, .11, 0); const [P, L, fov] = q.cam(u, this.st), c = v.cam, f = fov * (c.aspect < 1.2 ? 1.25 : 1); c.position.set(...P); if (Math.abs(c.fov - f) > .01) { c.fov = f; c.updateProjectionMatrix(); } c.lookAt(...L); v.nearOn = q.near; v.close = q.tag !== 'title'; v.focusX = L[0]; v.focusZ = L[2]; v.finish(dt);
   }
+  /** what stands on the grass in this shot */
+  stage(q) { if (this.gate) this.gate.visible = q.tag === 'walk'; if (this.mat) this.mat.visible = !/cup|sheet/.test(q.tag); if (this.trophy) { this.trophy.visible = /walk|cup/.test(q.tag); q.tag === 'walk' ? this.trophy.position.set(-2.7, 0, 16.2) : this.trophy.position.set(0, 0, 19.6); } }
   ripple(f, i) { const p = f.geometry.attributes.position, A = p.array, t = this.t * 3 + i * 2; for (let k = 0; k < A.length; k += 3) A[k + 1] = Math.sin(A[k] * .9 + t) * .07 + Math.sin(A[k + 2] * 1.4 - t * .8) * .05 + .05; p.needsUpdate = true; f.geometry.computeVertexNormals(); }
   /** every button does this; the first half second does not count, so that the press which started the match is not taken for it */
   skip() { if (this.t < .5 || this.over) return; if (this.shots[this.at].live) { this.end(); return; } this.o.wipe(); this.release(); this.end(); }

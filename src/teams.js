@@ -174,3 +174,7 @@ export const league = (lg) => ALL.filter((t) => t.lg === lg).sort((a, b) => b.ov
 export const leagueOf = (t) => LEAGUES.find((l) => l.id === t.lg);
 const BY = Object.fromEntries([OWN, ...ALL].map((t) => [t.id, t]));
 export const teamById = (id) => BY[id];
+/** a side from outside the tables (final.js): it can be looked up, but no list or draw has it */
+export const enlist = (t) => { BY[t.id] = t; };
+/** who wears the armband: the man a side names itself (cap, his number), else the seventh in the shape */
+export const skipper = (p) => p.T.src.cap ? p.info.number === p.T.src.cap : p.k === 6;

@@ -36,9 +36,29 @@ function maps() {
   const T = (d) => { const t = new THREE.DataTexture(d, S, S); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }; return M = { n: T(N), g: T(G) };
 }
 
+/** Kits made from a drawn template have their sleeves unrolled beside the shirt, and each point of the arm finds its place there from the angle round the arm.
+ *  Without this the outside of the sleeve, where the badges sit, is the very edge of the front picture and smears. The numbers are those of the mesh: the cuff runs (445,132) to (393,177). */
+export function unroll(s) {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#ifdef SLEEVE\nvarying float vArm,vLeg;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef SLEEVE\nvArm=(position.z-.018)/.074;vLeg=(position.z-.03)/.125;\n#endif');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef SLEEVE\nvarying float vArm,vLeg;float ramp5(float y,vec4 a,vec4 b,vec2 c){return y<a.z?mix(a.y,a.w,clamp((y-a.x)/(a.z-a.x),0.,1.)):y<b.x?mix(a.w,b.y,(y-a.z)/(b.x-a.z)):y<b.z?mix(b.y,b.w,(y-b.x)/(b.z-b.x)):b.w;}\n#endif').replace('#include <map_fragment>', `#ifdef SLEEVE
+{vec2 uv=vMapUv,a=vec2(uv.x,1.-uv.y)*1024.,gx=dFdx(uv),gy=dFdy(uv);float ax=dFdx(vArm),ay=dFdy(vArm),bk=step(512.,a.x),X=a.x-bk*512.-256.,sd=sign(X),x=abs(X);
+if(a.y<186.&&x>89.+max(0.,a.y-45.)*.147){vec2 p=vec2(x-189.,a.y-132.);float d=-dot(p,vec2(.655,.756)),b=dot(p,vec2(-.756,.654))-max(0.,d-104.)*.62,W=70.+2.*sin(3.1416*clamp(d/107.,0.,1.)),e=1.-2.*(b+1.)/W,g=atan(vArm,e);
+g=bk>.5?min(g,0.):max(g,0.);if(bk>.5&&vArm>0.)g=e>0.?0.:-3.1416;if(bk<.5&&vArm<0.)g=e>0.?0.:3.1416;
+float left=abs(bk-step(0.,sd)),q=1./max(.2,e*e+vArm*vArm);vec2 px=vec2(gx.x*sd,-gx.y)*1024.,py=vec2(gy.x*sd,-gy.y)*1024.,C=vec2(-.655,-.756),E=vec2(1.512,-1.308)/W;
+uv=vec2(mix(526.,382.,left)+d*.88,285.+g*30.24)/1024.;uv.y=1.-uv.y;
+gx=vec2(dot(px,C)*.88,-(e*ax-vArm*dot(px,E))*q*30.24)/1024.;gy=vec2(dot(py,C)*.88,-(e*ay-vArm*dot(py,E))*q*30.24)/1024.;}
+else if(a.y>384.&&a.y<600.&&a.x<512.){float y=a.y-384.,fr=step(a.x,256.),Z=mod(a.x,256.),l=step(Z,128.),h=ramp5(y,vec4(39.,69.,76.,78.),vec4(129.,95.,176.,103.),vec2(0.)),o=(l>.5?Z:256.-Z)-128.+h,e=clamp(1.-2.*o/h,-1.,1.),pa=acos(e)/3.1416,za=atan(max(0.,fr>.5?vLeg:-vLeg),e)/3.1416,r=mix(za,pa,smoothstep(.10,.19,pa));
+if(r<.2){float H=(143.+27.*y/216.)*.9,lf=abs(fr-l),sg=fr*2.-1.,q=H/3.1416/max(.25,e*e+vLeg*vLeg),sx=l*2.-1.;vec2 de=vec2(gx.x,gy.x)*1024.*sx*-2./h,dz=vec2(dFdx(vLeg),dFdy(vLeg));
+uv=vec2((lf>.5?36.:108.)+sg*clamp(r*H,0.,35.),192.+y*.88)/1024.;uv.y=1.-uv.y;gx=vec2((e*dz.x-vLeg*de.x)*q/1024.,gx.y*.88);gy=vec2((e*dz.y-vLeg*de.y)*q/1024.,gy.y*.88);}}
+diffuseColor*=textureGrad(map,uv,gx,gy);}
+#else
+#include <map_fragment>
+#endif`);
+}
 /** he moves by himself, so the smear of a turning camera must leave him alone: cine.js reads this from the alpha of the picture */
 const MOVES = '#include <opaque_fragment>\ngl_FragColor.rgb=min(max(gl_FragColor.rgb,0.),vec3(30.)); // folded skin behind a bent knee can give a dot that is no number at all\n#ifdef MOVES\ngl_FragColor.a=0.;\n#endif';
 function rich(s) {
+  unroll(s);
   s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', MOVES); const u = this.userData.air; if (!u || !this.roughnessMap) return; Object.assign(s.uniforms, u, { uDr: { value: this.userData.cover } });
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AROUND + 'uniform vec2 uDr;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 float kS=texelRoughness.r;{vec2 k=vec2(vMapUv.x,1.-vMapUv.y)*1024.;float a=step(k.x,260.)*step(600.,k.y)*step(k.y,864.),g=step(772.,k.y)*a;a-=g;float t=a*uDr.x+g*uDr.y;kS*=1.-t;roughnessFactor=mix(roughnessFactor,.78,t);}roughnessFactor*=1.-uWet*mix(.18,.34,kS);diffuseColor.rgb*=1.-uWet*.12*(1.-kS);`)
@@ -53,7 +73,7 @@ for(int i=0;i<NUM_DIR_LIGHTS;i++){float w=dot(normal,directionalLights[i].direct
 }`);
 }
 function shiny(s) { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', MOVES); const u = this.userData.air; if (!u) return; Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AROUND).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{float kO=1.;${MIRROR}}`); }
-function swap(m, on, moves, a, hook) { const key = (on ? 1 : 0) | (moves ? 2 : 0); if ((m.userData.rich || 0) === key) return false; m.userData.rich = key; m.userData.air = on ? a : null; m.defines = { ...m.defines }; delete m.defines.MOVES; delete m.defines.RICH; if (on) m.defines.RICH = ''; if (moves) m.defines.MOVES = ''; if (key) m.onBeforeCompile = hook; else delete m.onBeforeCompile; m.needsUpdate = true; return true; }
+function swap(m, on, moves, a, hook) { const key = (on ? 1 : 0) | (moves ? 2 : 0); if ((m.userData.rich || 0) === key) return false; m.userData.rich = key; m.userData.air = on ? a : null; m.defines = { ...m.defines }; delete m.defines.MOVES; delete m.defines.RICH; if (on) m.defines.RICH = ''; if (moves) m.defines.MOVES = ''; if (key) m.onBeforeCompile = hook; else if (m.defines.SLEEVE !== undefined) m.onBeforeCompile = unroll; else delete m.onBeforeCompile; m.needsUpdate = true; return true; }
 /** material of a player. cover: [long sleeves, gloves], where the skin of the arms is not skin */
 export function dress(m, q, a, cover = [0, 0]) {
   m.userData.cover = m.userData.cover || new THREE.Vector2(+!!cover[0], +!!cover[1]); if (!swap(m, q.pbr, q.drag, a, rich)) return; const t = q.pbr ? maps() : null;

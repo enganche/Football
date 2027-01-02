@@ -1,4 +1,5 @@
 // Draws a match: rigs, ball, cameras, markers and goal replays.
+import { skipper } from './teams.js';
 import * as THREE from 'three';
 import { Rig, paintPlayer, mixHex } from './player-model.js';
 import { faceOf, buildOf } from './teams.js';
@@ -45,7 +46,7 @@ export class View {
     const c = new THREE.PerspectiveCamera(64, this.cam.aspect, 1, 1300); c.position.set(0, 250, 30); c.lookAt(0, 0, 0); c.updateMatrixWorld(); const wait = this.o.post.ready(S, c, q); tell(.9); await Promise.race([wait, new Promise((k) => setTimeout(k, 6000))]); if (!await go(1)) return false; tell(.95); if (!await go(1)) return false;
     if (this.st.turf) show(this.st.turf.blades, q.turf > 1); this.o.post.render(S, c, q, this.st.T.glow, { cine: true, focus: 200, fog: S.fog.color }); this.o.post.render(S, c, q, this.st.T.glow, { fog: S.fog.color }); for (const [m, v] of was) m.visible = v; if (this.cf) this.cf.visible = false; /* no paper at the lowest level */ this.tn = 0; if (!await go(1)) return false; this.snap = true; this.frame(0, 1); tell(1); return go(1);
   }
-  addRig(p, sz) { const old = this.rigs.get(p); if (old) { this.scene.remove(old.root); old.dispose(); } const T = p.T, i = p.info, gk = p.k === 0, kit = gk ? T.src.gk : this.kits[T.i]; const rig = new Rig({ map: paintPlayer({ ...i, kit, team: T.src, gloves: gk ? '#f4f4f0' : null, armband: p.k === 6 }, sz), hairStyle: i.hairStyle, scale: i.scale * (i.big || 1), face: faceOf(i), build: buildOf(i) }); rig.info = i; this.scene.add(rig.root); this.rigs.set(p, rig); rig.px = p.x; rig.pz = p.z; rig.cover = [i.longSleeve, gk]; dress(rig.mat, this.o.quality, this.st.air, rig.cover); }
+  addRig(p, sz) { const old = this.rigs.get(p); if (old) { this.scene.remove(old.root); old.dispose(); } const T = p.T, i = p.info, gk = p.k === 0, kit = gk ? T.src.gk : this.kits[T.i]; const rig = new Rig({ map: paintPlayer({ ...i, kit, team: T.src, gloves: gk ? '#f4f4f0' : null, armband: skipper(p) }, sz), hairStyle: i.hairStyle, scale: i.scale * (i.big || 1), face: faceOf(i), build: buildOf(i) }); rig.info = i; this.scene.add(rig.root); this.rigs.set(p, rig); rig.px = p.x; rig.pz = p.z; rig.cover = [i.longSleeve, gk]; dress(rig.mat, this.o.quality, this.st.air, rig.cover); }
   save() { const b = this.m.ball; for (const [p, r] of this.rigs) { r.px = p.x; r.pz = p.z; r.pyaw = p.yaw; r.py = p.y; } this.pb = { x: b.x, y: b.y, z: b.z }; }
   /** picture settings changed while the match is on */
   apply(q) { const o = this.o.quality; this.o.quality = q; this.st.apply(q); if (o.tex !== q.tex) for (const p of [...this.rigs.keys()]) this.addRig(p, q.tex); for (const r of this.rigs.values()) dress(r.mat, q, this.st.air, r.cover); for (const f of this.officials) dress(f.rig.mat, q, this.st.air); if (this.ball) polish(this.ball.material, q, this.st.air, 1); }

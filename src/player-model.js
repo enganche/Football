@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { kitImg } from './art.js';
 import { retire } from './shaders.js';
-import { plant, grip, ankles, stepping } from './footing.js'; import { sculpt } from './physique.js'; import { moves, HIT } from './moves.js';
+import { plant, grip, ankles, stepping } from './footing.js'; import { sculpt } from './physique.js'; import { unroll } from './cloth.js'; import { moves, HIT } from './moves.js';
 
 let DATA = null, ANIM = null;
 export const BONE = {};
@@ -134,7 +134,7 @@ export function paintPlayer(o, size = 1024) {
   const k = o.kit, R = rnd(o.seed || 1), skin = o.skin, deep = mix(skin, '#3a0f08', .28), lite = mix(skin, '#fff0dc', .16);
   const inkOn = (h) => lum(h) > .55 ? '#15181c' : '#ffffff';
   // shirt, shorts and socks: SVG artwork, or flat colour for the officials
-  const art = k.img && sheet(k.img, size); if (art) { c.drawImage(art, 0, 0, 1024, 1024); for (const x of [0, 256]) { c.fillStyle = k.shorts; for (const [p, q] of [[x - 1, 39], [x + 218, 39]]) { c.fillRect(p, 384, q, 216); } c.fillStyle = 'rgba(0,0,0,.10)'; c.fillRect(x - 1, 384, 39, 32); c.fillRect(x + 218, 384, 39, 32); } c.fillStyle = k.shorts2 || k.trim || k.a; c.fillRect(0, 588, 512, 12); } else { c.fillStyle = k.a; c.fillRect(0, 0, 1024, 384); c.fillStyle = k.shorts; c.fillRect(0, 384, 512, 216); c.fillStyle = k.socks; c.fillRect(386, 600, 130, 320); c.strokeStyle = k.trim; c.lineWidth = 11; if (k.ref) officer(c, k); else for (const x of [256, 768]) { c.beginPath(); c.ellipse(x, 12, 44, 30, 0, 0, 7); c.stroke(); } }
+  const art = k.img && sheet(k.img, size); if (art && k.raw) c.drawImage(art, 0, 0, 1024, 1024); else if (art) { c.drawImage(art, 0, 0, 1024, 1024); for (const x of [0, 256]) { c.fillStyle = k.shorts; for (const [p, q] of [[x - 1, 39], [x + 218, 39]]) { c.fillRect(p, 384, q, 216); } c.fillStyle = 'rgba(0,0,0,.10)'; c.fillRect(x - 1, 384, 39, 32); c.fillRect(x + 218, 384, 39, 32); } c.fillStyle = k.shorts2 || k.trim || k.a; c.fillRect(0, 588, 512, 12); } else { c.fillStyle = k.a; c.fillRect(0, 0, 1024, 384); c.fillStyle = k.shorts; c.fillRect(0, 384, 512, 216); c.fillStyle = k.socks; c.fillRect(386, 600, 130, 320); c.strokeStyle = k.trim; c.lineWidth = 11; if (k.ref) officer(c, k); else for (const x of [256, 768]) { c.beginPath(); c.ellipse(x, 12, 44, 30, 0, 0, 7); c.stroke(); } }
   for (const back of [false, true]) { // soft fabric shading over the print
     const x0 = back ? 512 : 0, g = c.createLinearGradient(x0 + 120, 0, x0 + 392, 0); for (const [q, v] of [[0, 0], [.12, .07], [.26, 0], [.74, 0], [.88, .07], [1, 0]]) g.addColorStop(q, `rgba(0,0,0,${v})`);
     c.fillStyle = g; c.fillRect(x0 + 120, 200, 272, 184); // no hard edges: a dark patch under the arm reads as a dent
@@ -161,7 +161,7 @@ export function paintPlayer(o, size = 1024) {
   paintHead(c, o, skin, deep, lite, R, size);
   // eyes
   for (const [cx] of [[300]]) { c.fillStyle = '#efe9e2'; c.fillRect(256, 776, 90, 90); c.fillStyle = o.eye || '#4a2f1c'; c.beginPath(); c.arc(cx, 820, 12, 0, 7); c.fill(); c.fillStyle = '#0a0706'; c.beginPath(); c.arc(cx, 820, 5.6, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + 4, 815, 2.4, 0, 7); c.fill(); c.fillStyle = 'rgba(30,10,5,.35)'; c.fillRect(256, 776, 90, 30); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; return t;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.userData.sleeves = !!(art && k.raw); return t;
 }
 const HX = (az) => 520 + (az + Math.PI) / (2 * Math.PI) * 490, HY = (y) => 390 + (1.832 - y) * 900;
 function paintHead(c, o, skin, deep, lite, R, size) {
@@ -212,7 +212,7 @@ export class Rig {
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.bones = [];
     for (let i = 0; i < NB; i++) { const b = new THREE.Bone(); b.name = DATA.bones[i]; const p = PARENT[i]; b.position.set(...REST[i]); if (p >= 0) { b.position.x -= REST[p][0]; b.position.y -= REST[p][1]; b.position.z -= REST[p][2]; this.bones[p].add(b); } else this.root.add(b); this.bones.push(b); }
     this.root.updateMatrixWorld(true); this.skeleton = new THREE.Skeleton(this.bones);
-    this.mat = new THREE.MeshStandardMaterial({ map: opts.map, vertexColors: true, roughness: .78, metalness: 0, side: THREE.DoubleSide });
+    this.mat = new THREE.MeshStandardMaterial({ map: opts.map, vertexColors: true, roughness: .78, metalness: 0, side: THREE.DoubleSide }); if (opts.map && opts.map.userData.sleeves) { this.mat.defines = { ...this.mat.defines, SLEEVE: '' }; this.mat.onBeforeCompile = unroll; }
     this.meshes = {};
     for (const l of ['hi', 'lo']) { const m = new THREE.SkinnedMesh(playerGeometry(l, opts.hairStyle, opts.face || 0, opts.build ?? 1), this.mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.bind(this.skeleton, new THREE.Matrix4()); this.root.add(m); this.meshes[l] = m; }
     this.setLod('lo'); this.scale = (opts.scale || 1) * heightOf(opts.build ?? 1); this.root.scale.setScalar(this.scale);

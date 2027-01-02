@@ -1,10 +1,11 @@
 // After a final: the winners on the stage, the captain takes the cup and lifts it, paper rain, one picture of the whole side.
 // It works like the opening (intro.js): shots with people, a camera and a caption; any button goes on to the result.
+import { skipper } from './teams.js';
 import * as THREE from 'three';
 import { Intro } from './intro.js';
 import { COMPS, say, markUrl } from './comps.js';
 import { crestUrl, compArt } from './art.js';
-import { makeTrophy } from './trophy.js';
+import { makeTrophy, calmDown } from './trophy.js';
 import { clips } from './player-model.js';
 import { Music } from './music.js';
 import { Sound } from './audio.js';
@@ -31,8 +32,8 @@ export class Podium extends Intro {
     add(new THREE.BoxGeometry(7.4, H1, 3.4), [dark, dark, dark, dark, fm, dark], 0, H1 / 2, Z); add(new THREE.BoxGeometry(7.4, H2 - H1, 1.3), dark, 0, H1 + (H2 - H1) / 2, Z - 1.05); add(new THREE.BoxGeometry(7.5, .05, .08), rim, 0, H1, Z + 1.7);
     const w = add(new THREE.BoxGeometry(8.4, 3.3, .14), [dark, dark, dark, dark, mat({ map: wall, emissive: '#ffffff', emissiveMap: wall, emissiveIntensity: .3 }), dark], 0, 1.65 + .1, Z - 1.95); w.receiveShadow = false; for (const x of [-4.3, 4.3]) add(new THREE.BoxGeometry(.16, 3.7, .2), mat({ color: k.a }), x, 1.85, Z - 1.95);
     this.plinth = new THREE.Group(); const p0 = add(new THREE.CylinderGeometry(.24, .29, .98, 24), mat({ color: c, roughness: .4 }), 0, .49, 0), p1 = add(new THREE.CylinderGeometry(.26, .26, .05, 24), rim, 0, .98, 0); this.plinth.add(p0, p1); this.plinth.position.set(0, H1, Z + 1.05); G.add(this.plinth);
-    const cup = this.prize = makeTrophy(this.comp, this.v.r); cup.scale.setScalar(1.15); cup.traverse((e) => { if (e.isMesh) { e.castShadow = true; this.junk.push(e.geometry, e.material); } }); G.add(cup);
-    const L = T.players.filter((p) => !p.off), cap = L.find((p) => p.k === 6) || L[0]; this.squad = [cap, ...L.filter((p) => p !== cap).sort((x, y) => (x.k ? 1 : 0) - (y.k ? 1 : 0))].map((p) => ({ p, get r() { return this.v0.rigs.get(p); }, v0: this.v })); this.captain = this.squad[0];
+    const cup = this.prize = makeTrophy(this.comp, this.v.r, COMPS[this.comp].ribbons && [0, 1].map(() => COMPS[this.comp].ribbons[this.win])); if (COMPS[this.comp].ribbons) calmDown(cup); cup.scale.setScalar(1.15); cup.traverse((e) => { if (e.isMesh) { e.castShadow = true; this.junk.push(e.geometry, e.material); } }); G.add(cup);
+    const L = T.players.filter((p) => !p.off), cap = L.find(skipper) || L[0]; this.squad = [cap, ...L.filter((p) => p !== cap).sort((x, y) => (x.k ? 1 : 0) - (y.k ? 1 : 0))].map((p) => ({ p, get r() { return this.v0.rigs.get(p); }, v0: this.v })); this.captain = this.squad[0];
   }
   // ---- people on the stage. joy: 0 calm, 1 jumping
   crew(dt, joy, held) {
